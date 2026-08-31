@@ -10,9 +10,13 @@ const nunitoSansHeading = Nunito_Sans({subsets:['latin'],variable:'--font-headin
 const inter = Inter({subsets:['latin'],variable:'--font-sans'});
 
 export const metadata: Metadata = {
-  title: "Cortex Board — the whiteboard that thinks alongside you",
+  title: {
+    default: "Inkline — the whiteboard that thinks alongside you",
+    template: "%s · Inkline",
+  },
   description:
-    "An infinite, agentic whiteboard. Sketch an idea, then hand it to an agent that turns rough strokes and plain language into clean diagrams, flows, and specs.",
+    "Inkline is an infinite, agentic whiteboard. Sketch an idea, then hand it to an agent that turns rough strokes and plain language into clean diagrams, flows, and specs.",
+  applicationName: "Inkline",
 };
 
 const isClerkConfigured =

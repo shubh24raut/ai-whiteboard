@@ -103,7 +103,7 @@ export default async function Home() {
           <span className="grid size-8 place-items-center rounded-lg bg-primary text-primary-foreground">
             <Sparkles className="size-4" />
           </span>
-          <span>Cortex Board</span>
+          <span>Inkline</span>
         </Link>
 
         <nav className="hidden items-center gap-8 text-sm text-muted-foreground sm:flex">
@@ -163,7 +163,7 @@ export default async function Home() {
         </h1>
 
         <p className="mt-6 text-pretty text-lg text-muted-foreground">
-          Sketch an idea, then hand it to an agent. Cortex Board turns rough
+          Sketch an idea, then hand it to an agent. Inkline turns rough
           strokes and plain language into clean diagrams, flows, and specs — on
           one infinite canvas.
         </p>
@@ -322,7 +322,7 @@ export default async function Home() {
             <span className="grid size-6 place-items-center rounded-md bg-primary text-primary-foreground">
               <Sparkles className="size-3" />
             </span>
-            Cortex Board
+            Inkline
           </span>
           <span>© {new Date().getFullYear()} · Built with Next.js & Clerk</span>
         </div>

@@ -65,10 +65,10 @@ export function AppSidebar({ boardsCreated = 0 }: { boardsCreated?: number }) {
           className="flex items-center gap-2.5 px-1 py-1"
         >
           <div className="flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-linear-to-br from-indigo-500/20 to-sky-400/20 ring-1 ring-border">
-            <Image src="/logo.svg" alt="WhizBoard" width={22} height={22} />
+            <Image src="/logo.svg" alt="Inkline" width={22} height={22} />
           </div>
           <div className="flex flex-col leading-tight group-data-[collapsible=icon]:hidden">
-            <span className="text-sm font-semibold">WhizBoard</span>
+            <span className="text-sm font-semibold">Inkline</span>
             <span className="text-xs text-muted-foreground">
               {atLimit ? "Free plan · full" : "Free plan"}
             </span>
