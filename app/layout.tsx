@@ -4,6 +4,7 @@ import type { Metadata } from "next";
 import Provider from "./provider";
 import { Inter, Raleway, Nunito_Sans } from "next/font/google";
 import { cn } from "@/lib/utils";
+import { ThemeProvider } from "@/components/theme-provider";
 
 const nunitoSansHeading = Nunito_Sans({subsets:['latin'],variable:'--font-heading'});
 
@@ -28,23 +29,28 @@ export default function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  if (!isClerkConfigured) {
-    return (
-      <html lang="en" className={cn("font-sans", inter.variable, nunitoSansHeading.variable)}>
-        <body style={{ margin: 0, padding: 0 }}>
+  const tree = (
+    <html
+      lang="en"
+      suppressHydrationWarning
+      className={cn("font-sans", inter.variable, nunitoSansHeading.variable)}
+    >
+      <body style={{ margin: 0, padding: 0 }}>
+        <ThemeProvider
+          attribute="class"
+          defaultTheme="system"
+          enableSystem
+          disableTransitionOnChange
+        >
           <Provider>{children}</Provider>
-        </body>
-      </html>
-    );
+        </ThemeProvider>
+      </body>
+    </html>
+  );
+
+  if (!isClerkConfigured) {
+    return tree;
   }
 
-  return (
-    <ClerkProvider>
-      <html lang="en" className={cn("font-sans", inter.variable, nunitoSansHeading.variable)}>
-        <body style={{ margin: 0, padding: 0 }}>
-          <Provider>{children}</Provider>
-        </body>
-      </html>
-    </ClerkProvider>
-  );
+  return <ClerkProvider>{tree}</ClerkProvider>;
 }

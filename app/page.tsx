@@ -13,6 +13,7 @@ import {
   Zap,
 } from "lucide-react";
 
+import { ThemeToggle } from "@/components/custom/ThemeToggle";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -116,6 +117,7 @@ export default async function Home() {
         </nav>
 
         <div className="flex items-center gap-2">
+          <ThemeToggle />
           {userId ? (
             <>
               <Link
