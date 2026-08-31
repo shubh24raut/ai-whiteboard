@@ -2,6 +2,12 @@ import { ClerkProvider } from "@clerk/nextjs";
 import "./globals.css";
 import type { Metadata } from "next";
 import Provider from "./provider";
+import { Inter, Raleway, Nunito_Sans } from "next/font/google";
+import { cn } from "@/lib/utils";
+
+const nunitoSansHeading = Nunito_Sans({subsets:['latin'],variable:'--font-heading'});
+
+const inter = Inter({subsets:['latin'],variable:'--font-sans'});
 
 export const metadata: Metadata = {
   title: "Cortex Board — the whiteboard that thinks alongside you",
@@ -20,7 +26,7 @@ export default function RootLayout({
 }>) {
   if (!isClerkConfigured) {
     return (
-      <html lang="en">
+      <html lang="en" className={cn("font-sans", inter.variable, nunitoSansHeading.variable)}>
         <body style={{ margin: 0, padding: 0 }}>
           <Provider>{children}</Provider>
         </body>
@@ -30,7 +36,7 @@ export default function RootLayout({
 
   return (
     <ClerkProvider>
-      <html lang="en">
+      <html lang="en" className={cn("font-sans", inter.variable, nunitoSansHeading.variable)}>
         <body style={{ margin: 0, padding: 0 }}>
           <Provider>{children}</Provider>
         </body>

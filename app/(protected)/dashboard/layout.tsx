@@ -1,7 +1,31 @@
 import React from "react";
 
+import { AppSidebar } from "@/components/custom/AppSidebar";
+import { Separator } from "@/components/ui/separator";
+import {
+  SidebarInset,
+  SidebarProvider,
+  SidebarTrigger,
+} from "@/components/ui/sidebar";
+import { UserButton } from "@clerk/nextjs";
+
 function DashboardLayout({ children }: { children: React.ReactNode }) {
-  return <div>{children}</div>;
+  return (
+    <SidebarProvider>
+      <AppSidebar />
+      <SidebarInset>
+        <header className="sticky top-0 z-10 flex h-14 shrink-0 items-center gap-2 border-b bg-background/80 px-4 backdrop-blur">
+          <SidebarTrigger className="-ml-1" />
+          <Separator orientation="vertical" className="mx-1 h-4" />
+         <div className="flex items-center w-full justify-between">
+           <span className="text-sm font-medium">Dashboard</span>
+          <UserButton />
+         </div>
+        </header>
+        <div className="flex-1 p-4 sm:p-6">{children}</div>
+      </SidebarInset>
+    </SidebarProvider>
+  );
 }
 
 export default DashboardLayout;

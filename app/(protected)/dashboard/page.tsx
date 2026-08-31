@@ -1,11 +1,5 @@
-import { UserButton } from "@clerk/nextjs";
-
 function DashboardPage() {
-  return (
-    <div>
-      <UserButton />
-    </div>
-  );
+  return <div>Dashboard</div>;
 }
 
 export default DashboardPage;
