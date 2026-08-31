@@ -4,9 +4,9 @@ import type { Metadata } from "next";
 import Provider from "./provider";
 
 export const metadata: Metadata = {
-  title: "Next.js Premium Startup Boilerplate",
+  title: "Cortex Board — the whiteboard that thinks alongside you",
   description:
-    "Created using the ultimate interactive Next.js stack generator CLI.",
+    "An infinite, agentic whiteboard. Sketch an idea, then hand it to an agent that turns rough strokes and plain language into clean diagrams, flows, and specs.",
 };
 
 const isClerkConfigured =
