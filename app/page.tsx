@@ -137,7 +137,7 @@ export default async function Home() {
                 Sign in
               </Link>
               <Link
-                href="/dashboard"
+                href="/sign-up"
                 className={buttonVariants({ size: "sm" })}
               >
                 Get started

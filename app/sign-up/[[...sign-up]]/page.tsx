@@ -1,9 +1,17 @@
+import type { Metadata } from "next";
 import { SignUp } from "@clerk/nextjs";
+
+import { AuthLayout } from "@/components/custom/AuthLayout";
+import { clerkAppearance } from "@/lib/clerkAppearance";
+
+export const metadata: Metadata = {
+  title: "Create account",
+};
 
 export default function SignUpPage() {
   return (
-    <main style={{ display: 'flex', minHeight: '100vh', alignItems: 'center', justifyContent: 'center', backgroundColor: '#09090b' }}>
-      <SignUp />
-    </main>
+    <AuthLayout>
+      <SignUp appearance={clerkAppearance} />
+    </AuthLayout>
   );
 }
