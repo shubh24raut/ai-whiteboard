@@ -104,7 +104,7 @@ function CreateNewBoardDialogue({
       // Invalidate the cached /dashboard RSC payload so navigating back
       // (or forward to the list) shows the new board, then open it.
       router.refresh();
-      router.push(`/dashboard/board/${data.board.projectId}`);
+      router.push(`/board/${data.board.projectId}`);
     } catch {
       const message = "Network error. Check your connection and try again.";
       setError(message);
