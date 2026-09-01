@@ -2,7 +2,10 @@
 
 import dynamic from "next/dynamic";
 import "@excalidraw/excalidraw/index.css";
-import { useRef, useState } from "react";
+import { useCallback, useEffect, useRef } from "react";
+import axios from "axios";
+
+import { toast } from "@/components/ui/toast";
 
 // Excalidraw accesses `window` on import, so it can't be server-rendered.
 const Excalidraw = dynamic(
@@ -17,32 +20,82 @@ const Excalidraw = dynamic(
   },
 );
 
+const SAVE_DEBOUNCE_MS = 5000;
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type SceneElements = readonly any[];
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type SceneAppState = any;
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type SceneFiles = any;
+
 function Whiteboard({ projectId }: { projectId: string }) {
-  void projectId; // TODO: load / persist scene for this board
+  const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastSavedVersion = useRef<number | null>(null);
+  const inFlight = useRef(false);
 
-  const [excalidrawAPI, setExcalidrawAPI] = useState(null);
+  const saveCanvas = useCallback(
+    async (elements: SceneElements, appState: SceneAppState, files: SceneFiles) => {
+      if (inFlight.current) return;
+      inFlight.current = true;
+      try {
+        // Reduce appState to persistable keys (drops the collaborators Map,
+        // cursor/scroll/selection state, etc.).
+        const { serializeAsJSON } = await import("@excalidraw/excalidraw");
+        const scene = JSON.parse(
+          serializeAsJSON(elements, appState, files ?? {}, "local"),
+        );
 
-  const saveTimeRef = useRef<any>(null);
+        await axios.post("/api/canvas", {
+          projectId,
+          elements: scene.elements,
+          appState: scene.appState,
+          files: scene.files,
+        });
 
-  function handleCanvasChange(elements: any, state: any, files: any) {
-    // cancel timer if it exists
-    if (saveTimeRef.current) {
-      clearTimeout(saveTimeRef.current);
-    }
+        toast.add({ type: "success", title: "Canvas saved" });
+      } catch (err) {
+        console.error("Failed to save canvas:", err);
+        toast.add({
+          type: "error",
+          title: "Couldn't save canvas",
+          description: "It'll retry on your next change.",
+        });
+        // allow the next change to retry this scene
+        lastSavedVersion.current = null;
+      } finally {
+        inFlight.current = false;
+      }
+    },
+    [projectId],
+  );
 
-    // set a new timer to save the canvas after 1 second of inactivity
-    saveTimeRef.current = setTimeout(() => {
-      console.log("Saving canvas...");
-    }, 10000);
-  }
+  const handleCanvasChange = useCallback(
+    (elements: SceneElements, appState: SceneAppState, files: SceneFiles) => {
+      if (saveTimer.current) clearTimeout(saveTimer.current);
+
+      saveTimer.current = setTimeout(async () => {
+        // Excalidraw fires onChange on selection/hover too — skip if the
+        // actual scene content hasn't changed.
+        const { getSceneVersion } = await import("@excalidraw/excalidraw");
+        const version = getSceneVersion(elements);
+        if (version === lastSavedVersion.current) return;
+        lastSavedVersion.current = version;
+        void saveCanvas(elements, appState, files);
+      }, SAVE_DEBOUNCE_MS);
+    },
+    [saveCanvas],
+  );
+
+  useEffect(() => {
+    return () => {
+      if (saveTimer.current) clearTimeout(saveTimer.current);
+    };
+  }, []);
 
   return (
     <div className="h-full w-full">
-      <Excalidraw
-        //@ts-ignore
-        excalidrawAPI={(api) => setExcalidrawAPI(api)}
-        onChange={handleCanvasChange}
-      />
+      <Excalidraw onChange={handleCanvasChange} />
     </div>
   );
 }

@@ -8,7 +8,7 @@ import { UserButton } from "@clerk/nextjs";
 import { Check, ChevronLeft, Loader2, Save } from "lucide-react";
 
 import { cn } from "@/lib/utils";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { toast } from "@/components/ui/toast";
 import { ThemeToggle } from "@/components/custom/ThemeToggle";
@@ -60,14 +60,13 @@ export function BoardHeader({
     <header className="flex h-14 shrink-0 items-center gap-3 border-b bg-background px-3">
       {/* left: back + brand + board name */}
       <div className="flex min-w-0 items-center gap-2">
-        <Button
-          variant="ghost"
-          size="icon-sm"
+        <Link
+          href="/dashboard"
           aria-label="Back to dashboard"
-          render={<Link href="/dashboard" />}
+          className={buttonVariants({ variant: "ghost", size: "icon-sm" })}
         >
           <ChevronLeft className="size-4" />
-        </Button>
+        </Link>
 
         <span className="flex size-7 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-primary/10 ring-1 ring-border">
           <Image src="/logo.svg" alt="Inkline" width={16} height={16} />

@@ -28,14 +28,18 @@ export const boards = pgTable("boards", {
 
 export const canvasData = pgTable("canvas_data", {
   id: serial("id").primaryKey(),
-  projectId: varchar("project_id").references(() => boards.projectId, {
-    onDelete: "cascade",
-  }),
-  elements: jsonb("elements"),
-  appState: jsonb("app_state"),
-  files: jsonb("files"),
+  // One canvas row per board → unique, so we can upsert on it.
+  projectId: varchar("project_id")
+    .notNull()
+    .unique()
+    .references(() => boards.projectId, { onDelete: "cascade" }),
+  elements: jsonb("elements").$type<unknown[]>().default([]),
+  appState: jsonb("app_state").$type<Record<string, unknown>>().default({}),
+  files: jsonb("files").$type<Record<string, unknown>>().default({}),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
 
 export type User = typeof users.$inferSelect;
 export type NewUser = typeof users.$inferInsert;
 export type Board = typeof boards.$inferSelect;
+export type CanvasData = typeof canvasData.$inferSelect;
