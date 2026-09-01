@@ -40,14 +40,7 @@ const responseSchema = {
           id: { type: Type.STRING },
           type: {
             type: Type.STRING,
-            enum: [
-              "rectangle",
-              "ellipse",
-              "diamond",
-              "line",
-              "text",
-              "frame",
-            ],
+            enum: ["rectangle", "ellipse", "diamond", "text"],
           },
           x: { type: Type.NUMBER },
           y: { type: Type.NUMBER },

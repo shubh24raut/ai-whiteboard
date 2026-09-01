@@ -199,41 +199,110 @@ export function AiSidebar({ open, onClose, excalidrawApi }: Props) {
       await import("@excalidraw/excalidraw");
     const { x: ox, y: oy } = pos;
 
-    const nodeIds = new Set<string>();
+    const DEFAULT_W = 160;
+    const DEFAULT_H = 60;
+    const SHAPE_TYPES = new Set(["rectangle", "ellipse", "diamond"]);
+    const num = (v: unknown, d = 0) =>
+      Number.isFinite(Number(v)) ? Number(v) : d;
+    const hex = (v: unknown, d: string) =>
+      typeof v === "string" && /^#?[0-9a-f]{3,8}$/i.test(v.trim()) ? v : d;
+
+    // Build every node from a known-safe whitelist so a malformed field from
+    // the model can't crash convertToExcalidrawElements.
+    const rawById = new Map<string, AiElement>();
     const nodes = result.elements
-      .filter((e) => e && e.id && e.type)
-      .map(({ text, x, y, ...rest }) => {
-        nodeIds.add(rest.id);
+      .filter(
+        (e) =>
+          e &&
+          typeof e.id === "string" &&
+          (e.type === "text" || SHAPE_TYPES.has(e.type)),
+      )
+      .map((raw) => {
+        rawById.set(raw.id, raw);
+        const isText = raw.type === "text";
         const el: Record<string, unknown> = {
-          ...rest,
-          x: (x ?? 0) + ox,
-          y: (y ?? 0) + oy,
+          id: raw.id,
+          type: raw.type,
+          x: ox + num(raw.x),
+          y: oy + num(raw.y),
+          strokeColor: hex(raw.strokeColor, "#1e1e1e"),
+          backgroundColor: hex(raw.backgroundColor, "transparent"),
+          fillStyle: "solid",
+          roughness: num(raw.roughness, 0),
+          opacity: 100,
         };
-        // a bare `text` prop only paints on text elements — on a shape it has
-        // to become a bound label
-        if (text) {
-          if (rest.type === "text") el.text = text;
-          else el.label = { text };
+        if (isText) {
+          el.text = String(raw.text ?? "");
+          el.fontSize = num(raw.fontSize, 16);
+        } else {
+          el.width = Math.max(1, num(raw.width, DEFAULT_W));
+          el.height = Math.max(1, num(raw.height, DEFAULT_H));
+          el.strokeWidth = num(raw.strokeWidth, 1) || 1;
+          el.roundness = { type: 3 };
+          if (raw.text) el.label = { text: String(raw.text), fontSize: 14 };
         }
         return el;
       });
 
-    // only keep edges whose endpoints actually exist, or convert throws
-    // "Unhandled element start type undefined"
+    const rect = (n: AiElement) => {
+      const w = Math.max(1, num(n.width, DEFAULT_W));
+      const h = Math.max(1, num(n.height, DEFAULT_H));
+      return {
+        w,
+        h,
+        cx: ox + num(n.x) + w / 2,
+        cy: oy + num(n.y) + h / 2,
+      };
+    };
+
+    // point on n's border along the line towards (tx, ty)
+    const edgeToward = (n: AiElement, tx: number, ty: number) => {
+      const { w, h, cx, cy } = rect(n);
+      const dx = tx - cx;
+      const dy = ty - cy;
+      if (!dx && !dy) return { x: cx, y: cy };
+      const s = Math.min(
+        dx ? w / 2 / Math.abs(dx) : Infinity,
+        dy ? h / 2 / Math.abs(dy) : Infinity,
+      );
+      return { x: cx + dx * s, y: cy + dy * s };
+    };
+
+    // Arrows drawn as plain polylines edge-to-edge (id-bindings make convert
+    // recompute and collapse them).
     const arrows = (result.connections ?? [])
       .filter(
         (c) =>
-          c && c.from !== c.to && nodeIds.has(c.from) && nodeIds.has(c.to),
+          c &&
+          typeof c.id === "string" &&
+          c.from !== c.to &&
+          rawById.has(c.from) &&
+          rawById.has(c.to),
       )
-      .map((c) => ({
-        type: "arrow",
-        id: c.id,
-        x: ox,
-        y: oy,
-        start: { id: c.from },
-        end: { id: c.to },
-        ...(c.label ? { label: { text: c.label } } : {}),
-      }));
+      .map((c) => {
+        const A = rawById.get(c.from)!;
+        const B = rawById.get(c.to)!;
+        const s = edgeToward(A, rect(B).cx, rect(B).cy);
+        const e = edgeToward(B, rect(A).cx, rect(A).cy);
+        return {
+          type: "arrow",
+          id: c.id,
+          x: s.x,
+          y: s.y,
+          width: e.x - s.x,
+          height: e.y - s.y,
+          points: [
+            [0, 0],
+            [e.x - s.x, e.y - s.y],
+          ],
+          strokeColor: "#334155",
+          strokeWidth: 2,
+          roughness: 0,
+          ...(c.label
+            ? { label: { text: String(c.label), fontSize: 13 } }
+            : {}),
+        };
+      });
 
     let scene;
     try {
@@ -241,10 +310,17 @@ export function AiSidebar({ open, onClose, excalidrawApi }: Props) {
         ...nodes,
         ...arrows,
       ] as Parameters<typeof convertToExcalidrawElements>[0]);
-    } catch (err) {
-      console.error("Could not convert AI scene:", err);
-      removePlaceholder();
-      return;
+    } catch {
+      // a bad arrow shouldn't lose the whole diagram — retry with nodes only
+      try {
+        scene = convertToExcalidrawElements(
+          nodes as Parameters<typeof convertToExcalidrawElements>[0],
+        );
+      } catch (err) {
+        console.error("Could not convert AI scene:", err);
+        removePlaceholder();
+        return;
+      }
     }
 
     const ids = new Set(placeholderIdsRef.current);
@@ -388,7 +464,9 @@ export function AiSidebar({ open, onClose, excalidrawApi }: Props) {
           }}
           rows={4}
           placeholder="E.g. Create a customer onboarding flow with signup, email verification and subscription decision…"
-          className="mt-2 resize-none"
+          // the base Textarea grows with content (field-sizing-content) — cap it
+          // and scroll instead so long prompts don't blow out the sidebar
+          className="mt-2 max-h-40 resize-none overflow-y-auto field-sizing-fixed"
         />
 
         <div className="mt-3 flex items-center justify-between gap-2">

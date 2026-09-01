@@ -38,30 +38,29 @@ export type AiTool = {
 /** Identical output rules for every tool. Kept in one place, spliced into each prompt. */
 const OUTPUT_CONTRACT = `
 Output format (strict):
-- Return ONLY a single valid JSON array of Excalidraw element skeletons that
-  \`convertToExcalidrawElements\` accepts. No markdown, no code fences, no
-  comments, no explanatory text, no trailing commas.
-- Allowed element types: "rectangle", "ellipse", "diamond", "arrow", "line",
-  "text", "frame".
-- Give every node a stable, kebab-case "id".
-- Connect nodes with "arrow" elements using "start": { "id": "..." } and
-  "end": { "id": "..." }. Never invent an id you did not define.
-- Put labels INSIDE shapes with the "label" property ({ "text": "...",
-  "fontSize": 16 }). Use standalone "text" elements only for the title and
-  short annotations.
+- Return ONLY a JSON object shaped:
+  { "title": string, "elements": [ ... ], "connections": [ ... ] }
+  No markdown, no code fences, no commentary, no trailing commas.
+- Each element: { "id", "type", "x", "y", "width", "height", ...styling }.
+  "type" is one of "rectangle", "ellipse", "diamond", "text".
+- "id" is stable and kebab-case. Text that belongs to a shape goes in that
+  element's own "text" field; add separate "text" elements for the title and
+  standalone labels.
+- Each connection: { "id", "from", "to", "label" }, where "from" and "to" are
+  ids of elements you defined. Never reference an id you did not create. Leave
+  "connections" empty when the picture has no real edges (e.g. UI mockups).
 
-Layout & style (apply to every tool):
-- Start near origin (0,0); keep the whole scene within roughly 1600 x 1000.
-- One reading direction only (left-to-right or top-to-bottom), held consistently.
-- Grid-align nodes, one size per role, >=80px between neighbours and >=120px
-  between rows/columns. Never overlap elements or route arrows through shapes.
-- Palette: stroke #1e1e1e, node fill #ffffff, emphasis fill #e7f5ff / #f3f0ff,
-  muted text #495057. Rounded rectangles, strokeWidth 2, roughness 1.
-- One title "text" element at the top, fontSize 28. Node labels 16-20,
-  annotations 12-14. Labels are terse noun phrases (<= 5 words).
-- Target 6-14 nodes. If the idea is broad, model the essential path and drop
-  edge cases. If it is ambiguous, take the most conventional reading and
-  proceed — never ask the user a question.
+Layout & style:
+- Start near (0,0); keep the whole scene within roughly 2200 x 1400.
+- One consistent reading direction. Grid-align elements, >=24px gaps between
+  neighbours, and never overlap two elements.
+- Use REAL hex colours in "backgroundColor" and "strokeColor". Set
+  "fillStyle": "solid" and "strokeWidth": 1-2. Use "roughness": 1 for
+  hand-drawn diagrams, "roughness": 0 for UI mockups.
+- One title "text" element at the top (fontSize 24-28). Other labels 12-18.
+  Labels are terse (<= 6 words).
+- 8-24 elements. If the idea is broad, model the essential parts. If it is
+  ambiguous, take the most conventional reading — never ask a question.
 `.trim();
 
 export const AI_TOOLS: AiTool[] = [
@@ -130,15 +129,19 @@ ${OUTPUT_CONTRACT}`,
     desc: "Generate web wireframes",
     icon: Monitor,
     iconClass: "bg-emerald-500/10 text-emerald-500",
-    prompt: `You are a senior product designer producing low-fidelity web wireframes.
-
-Convert the user's idea into a greyscale block wireframe of ONE desktop screen (about 1440px wide) on an infinite Excalidraw canvas.
+    prompt: `You are a senior product designer. Produce a clean, COLOURED mid-fidelity mockup of ONE desktop screen (about 1440px wide) for the user's idea.
 
 Instructions:
-- Rectangles for regions: header, nav, hero, content cards, sidebar, footer.
-- Thin rectangles for text lines. Small rectangles filled #e7f5ff for buttons. A rectangle with a diagonal "line" through it, or an ellipse, for image/media placeholders.
-- Label every region with a small text element. Use realistic layout proportions.
-- Structure only: greys plus the button accent, no shadows, no real copy beyond short labels.
+- Page container: rectangle, backgroundColor #ffffff, strokeColor #e2e8f0.
+- Top nav / header bar: rectangle backgroundColor #4f46e5, height ~64, with a white "text" logo and nav-item "text" elements on it.
+- Sections (hero, content, sidebar): rectangles backgroundColor #ffffff or #f8fafc, strokeColor #e2e8f0, generous padding.
+- Cards: rectangle backgroundColor #ffffff, strokeColor #e2e8f0, a title "text" (#0f172a) and body line rectangles backgroundColor #eef2f7.
+- Primary buttons: rectangle backgroundColor #4f46e5 + white "text". Secondary buttons: backgroundColor #ffffff, strokeColor #4f46e5, "text" #4f46e5. Button height ~40.
+- Inputs: rectangle backgroundColor #ffffff, strokeColor #cbd5e1, height ~40, with a placeholder "text" #94a3b8.
+- Images / media: rectangle backgroundColor #e2e8f0, strokeColor #e2e8f0.
+- Footer: rectangle backgroundColor #0f172a with light "text" #cbd5e1.
+- Every element: "fillStyle": "solid", "strokeWidth": 1, "roughness": 0.
+- Realistic proportions, >=16px gaps, nothing overlapping. Leave "connections" empty.
 
 ${OUTPUT_CONTRACT}`,
   },
@@ -148,15 +151,21 @@ ${OUTPUT_CONTRACT}`,
     desc: "Generate app wireframes",
     icon: Smartphone,
     iconClass: "bg-rose-500/10 text-rose-500",
-    prompt: `You are a senior product designer producing low-fidelity mobile wireframes.
-
-Convert the user's idea into a greyscale wireframe of ONE mobile screen inside a phone frame (about 390 x 844) on an infinite Excalidraw canvas.
+    prompt: `You are a senior product designer. Produce clean, COLOURED mid-fidelity mockups of the mobile screens the user's idea needs (e.g. an auth flow -> Sign In, Sign Up, OTP, Home). Lay the screens out left-to-right with ~140px gaps.
 
 Instructions:
-- Include a status bar, a top app bar with a title, a scrollable content area (list rows, cards, or a form), and a bottom tab bar or a primary action button.
-- Same vocabulary as web: rectangles for regions, thin rectangles for text lines, crossed-out rectangles for media, small filled rectangles for buttons.
-- Label each region. Respect realistic mobile spacing and tap-target sizes.
-- Structure only: greys plus the button accent, no shadows.
+- Each screen is a phone frame: rectangle, backgroundColor #ffffff, strokeColor #94a3b8, strokeWidth 2, size ~390 x 844.
+- Above each frame, a screen-title "text" (fontSize 16, #0f172a).
+- Status bar: rectangle backgroundColor #f1f5f9, height ~28, pinned to the top of the frame.
+- App bar: rectangle backgroundColor #4f46e5, height ~56, with a white title "text".
+- Form inputs: rectangle backgroundColor #ffffff, strokeColor #cbd5e1, height ~46, with a placeholder "text" #94a3b8. Section headings: "text" #0f172a.
+- List rows / cards: rectangle backgroundColor #ffffff, strokeColor #e2e8f0.
+- Primary action button near the bottom: rectangle backgroundColor #4f46e5, white "text", height ~48, full width minus 24px side margins.
+- Secondary / link actions: "text" #4f46e5.
+- Bottom tab bar (home-type screens only): rectangle backgroundColor #f8fafc, strokeColor #e2e8f0, with 3-4 small icon rectangles backgroundColor #cbd5e1.
+- Every element: "fillStyle": "solid", "roughness": 0.
+- Add "connections" from a screen's primary button to the next screen's phone-frame id to show the flow.
+- Realistic mobile spacing, >=44px tap targets, nothing overlapping.
 
 ${OUTPUT_CONTRACT}`,
   },
