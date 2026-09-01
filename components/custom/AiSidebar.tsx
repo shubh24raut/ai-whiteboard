@@ -1,29 +1,15 @@
 "use client";
 
 import * as React from "react";
-import {
-  ArrowUp,
-  Monitor,
-  Network,
-  Smartphone,
-  Sparkles,
-  Waypoints,
-  Workflow,
-  X,
-} from "lucide-react";
+import { ArrowUp, Loader2, Sparkles, X } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 
-type Preset = {
-  id: string;
-  label: string;
-  desc: string;
-  icon: React.ComponentType<{ className?: string }>;
-  iconClass: string;
-};
+import { AI_TOOLS, buildAiPrompt, type AiToolId } from "@/lib/aiPrompts";
+import axios from "axios";
 
 type Props = {
   open: boolean;
@@ -31,50 +17,44 @@ type Props = {
   excalidrawApi: ExcalidrawImperativeAPI | null;
 };
 
-const PRESETS: Preset[] = [
-  {
-    id: "diagram",
-    label: "Generate Diagram",
-    desc: "Create visual diagrams",
-    icon: Workflow,
-    iconClass: "bg-indigo-500/10 text-indigo-500",
-  },
-  {
-    id: "flowchart",
-    label: "Flowchart",
-    desc: "Visualize workflows",
-    icon: Waypoints,
-    iconClass: "bg-violet-500/10 text-violet-500",
-  },
-  {
-    id: "architecture",
-    label: "Architecture",
-    desc: "Design system architecture",
-    icon: Network,
-    iconClass: "bg-sky-500/10 text-sky-500",
-  },
-  {
-    id: "web",
-    label: "Web Mockup",
-    desc: "Generate web wireframes",
-    icon: Monitor,
-    iconClass: "bg-emerald-500/10 text-emerald-500",
-  },
-  {
-    id: "mobile",
-    label: "Mobile Mockup",
-    desc: "Generate app wireframes",
-    icon: Smartphone,
-    iconClass: "bg-rose-500/10 text-rose-500",
-  },
-];
+// Stable ids for every element the "Generating…" card is made of, so we can
+// remove exactly those once the real scene arrives (or the request fails).
+const AI_PLACEHOLDER_IDS = {
+  container: "ai-placeholder-container",
+  title: "ai-placeholder-title",
+  subtitle: "ai-placeholder-subtitle",
+  skeleton1: "ai-placeholder-skeleton-1",
+  skeleton2: "ai-placeholder-skeleton-2",
+  skeleton3: "ai-placeholder-skeleton-3",
+} as const;
+
+// Shape returned by POST /api/ai/generate.
+type AiElement = {
+  id: string;
+  type: string;
+  x: number;
+  y: number;
+  text?: string;
+  [key: string]: unknown;
+};
+type AiConnection = { id: string; from: string; to: string; label?: string };
+type DiagramResult = {
+  title?: string;
+  elements: AiElement[];
+  connections?: AiConnection[];
+};
 
 export function AiSidebar({ open, onClose, excalidrawApi }: Props) {
-  const AI_PLACEHOLDER_ID = "ai-placeholder";
-  const [presetId, setPresetId] = React.useState<string | null>(null);
+  const [toolId, setToolId] = React.useState<AiToolId | null>(AI_TOOLS[0].id);
   const [prompt, setPrompt] = React.useState("");
+  const [isLoading, setIsLoading] = React.useState(false);
 
-  const preset = PRESETS.find((p) => p.id === presetId) ?? null;
+  // Real ids of the placeholder elements currently on the canvas.
+  // convertToExcalidrawElements assigns its own ids, so we can't rely on
+  // AI_PLACEHOLDER_IDS being what ends up in the scene.
+  const placeholderIdsRef = React.useRef<string[]>([]);
+
+  const tool = AI_TOOLS.find((t) => t.id === toolId) ?? null;
 
   const PLACEHOLDER_W = 460;
   const PLACEHOLDER_H = 280;
@@ -102,16 +82,15 @@ export function AiSidebar({ open, onClose, excalidrawApi }: Props) {
     };
   };
 
-  const addAiPlaceholder = async () => {
+  const addAiPlaceholder = async (pos: { x: number; y: number }) => {
     if (!excalidrawApi) return;
     // Excalidraw touches `window` on import, so load it lazily on the client.
-    const { convertToExcalidrawElements } = await import(
-      "@excalidraw/excalidraw"
-    );
-    const { x, y } = getDropPosition();
-    const subtitle = preset
-      ? `Preparing your ${preset.label.toLowerCase()}…`
-      : "Preparing your diagram…";
+    const { convertToExcalidrawElements } =
+      await import("@excalidraw/excalidraw");
+    const { x, y } = pos;
+    const kind = tool
+      ? tool.name.toLowerCase().replace("generate ", "")
+      : "diagram";
 
     const pad = 32;
     const bar = {
@@ -129,7 +108,7 @@ export function AiSidebar({ open, onClose, excalidrawApi }: Props) {
       // card
       {
         type: "rectangle",
-        id: AI_PLACEHOLDER_ID,
+        id: AI_PLACEHOLDER_IDS.container,
         x,
         y,
         width: PLACEHOLDER_W,
@@ -144,6 +123,7 @@ export function AiSidebar({ open, onClose, excalidrawApi }: Props) {
       // heading
       {
         type: "text",
+        id: AI_PLACEHOLDER_IDS.title,
         x: x + pad,
         y: y + pad,
         text: "✨ Generating with AI",
@@ -154,22 +134,43 @@ export function AiSidebar({ open, onClose, excalidrawApi }: Props) {
       // subtitle
       {
         type: "text",
+        id: AI_PLACEHOLDER_IDS.subtitle,
         x: x + pad,
         y: y + pad + 44,
-        text: subtitle,
+        text: `Preparing your ${kind}…`,
         fontSize: 16,
         fontFamily: 1,
         strokeColor: "#868e96",
       },
       // skeleton bars
-      { ...bar, x: x + pad, y: y + pad + 92, width: PLACEHOLDER_W - pad * 2 },
-      { ...bar, x: x + pad, y: y + pad + 130, width: PLACEHOLDER_W - pad * 2 - 20 },
-      { ...bar, x: x + pad, y: y + pad + 168, width: (PLACEHOLDER_W - pad * 2) * 0.55 },
+      {
+        ...bar,
+        id: AI_PLACEHOLDER_IDS.skeleton1,
+        x: x + pad,
+        y: y + pad + 92,
+        width: PLACEHOLDER_W - pad * 2,
+      },
+      {
+        ...bar,
+        id: AI_PLACEHOLDER_IDS.skeleton2,
+        x: x + pad,
+        y: y + pad + 130,
+        width: PLACEHOLDER_W - pad * 2 - 20,
+      },
+      {
+        ...bar,
+        id: AI_PLACEHOLDER_IDS.skeleton3,
+        x: x + pad,
+        y: y + pad + 168,
+        width: (PLACEHOLDER_W - pad * 2) * 0.55,
+      },
     ]);
 
-    const currentElements = excalidrawApi.getSceneElements();
+    // remember what actually landed in the scene so we can remove it later
+    placeholderIdsRef.current = placeholderElements.map((e) => e.id);
+
     excalidrawApi.updateScene({
-      elements: [...currentElements, ...placeholderElements],
+      elements: [...excalidrawApi.getSceneElements(), ...placeholderElements],
     });
     // Make sure the new element is actually in view.
     excalidrawApi.scrollToContent(placeholderElements, {
@@ -178,9 +179,117 @@ export function AiSidebar({ open, onClose, excalidrawApi }: Props) {
     });
   };
 
-  const generateClickEvent = () => {
-    void addAiPlaceholder();
+  const removePlaceholder = () => {
+    if (!excalidrawApi || placeholderIdsRef.current.length === 0) return;
+    const ids = new Set(placeholderIdsRef.current);
+    excalidrawApi.updateScene({
+      elements: excalidrawApi.getSceneElements().filter((e) => !ids.has(e.id)),
+    });
+    placeholderIdsRef.current = [];
   };
+
+  // Turn the AI response into Excalidraw elements, drop them where the
+  // placeholder was, and remove the placeholder in the same update.
+  const renderDiagram = async (
+    result: DiagramResult,
+    pos: { x: number; y: number },
+  ) => {
+    if (!excalidrawApi) return;
+    const { convertToExcalidrawElements } =
+      await import("@excalidraw/excalidraw");
+    const { x: ox, y: oy } = pos;
+
+    const nodeIds = new Set<string>();
+    const nodes = result.elements
+      .filter((e) => e && e.id && e.type)
+      .map(({ text, x, y, ...rest }) => {
+        nodeIds.add(rest.id);
+        const el: Record<string, unknown> = {
+          ...rest,
+          x: (x ?? 0) + ox,
+          y: (y ?? 0) + oy,
+        };
+        // a bare `text` prop only paints on text elements — on a shape it has
+        // to become a bound label
+        if (text) {
+          if (rest.type === "text") el.text = text;
+          else el.label = { text };
+        }
+        return el;
+      });
+
+    // only keep edges whose endpoints actually exist, or convert throws
+    // "Unhandled element start type undefined"
+    const arrows = (result.connections ?? [])
+      .filter(
+        (c) =>
+          c && c.from !== c.to && nodeIds.has(c.from) && nodeIds.has(c.to),
+      )
+      .map((c) => ({
+        type: "arrow",
+        id: c.id,
+        x: ox,
+        y: oy,
+        start: { id: c.from },
+        end: { id: c.to },
+        ...(c.label ? { label: { text: c.label } } : {}),
+      }));
+
+    let scene;
+    try {
+      scene = convertToExcalidrawElements([
+        ...nodes,
+        ...arrows,
+      ] as Parameters<typeof convertToExcalidrawElements>[0]);
+    } catch (err) {
+      console.error("Could not convert AI scene:", err);
+      removePlaceholder();
+      return;
+    }
+
+    const ids = new Set(placeholderIdsRef.current);
+    const kept = excalidrawApi
+      .getSceneElements()
+      .filter((e) => !ids.has(e.id));
+    excalidrawApi.updateScene({ elements: [...kept, ...scene] });
+    placeholderIdsRef.current = [];
+    excalidrawApi.scrollToContent(scene, { fitToContent: true, animate: true });
+  };
+
+  const generateClickEvent = async () => {
+    if (!prompt.trim() || !excalidrawApi) return;
+
+    setIsLoading(true);
+    // one drop position, shared by the placeholder and the real diagram
+    const pos = getDropPosition();
+    await addAiPlaceholder(pos);
+
+    try {
+      const currentAiTool = AI_TOOLS.find((t) => t.id === toolId);
+      const res = await axios.post<{
+        success: boolean;
+        diagramResult: DiagramResult;
+      }>("/api/ai/generate", {
+        userInput: prompt,
+        type: currentAiTool?.name,
+        systemPrompt: currentAiTool?.prompt,
+      });
+
+      const result = res.data?.diagramResult;
+      if (!result?.elements?.length) {
+        removePlaceholder();
+        return;
+      }
+      await renderDiagram(result, pos);
+    } catch (err) {
+      console.error("AI generate failed:", err);
+      removePlaceholder();
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+
 
   if (!open) return null;
 
@@ -212,39 +321,39 @@ export function AiSidebar({ open, onClose, excalidrawApi }: Props) {
         </button>
       </div>
 
-      {/* presets */}
+      {/* tools */}
       <div className="min-h-0 flex-1 overflow-y-auto border-t px-4 py-3">
         <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
           What do you want to create?
         </p>
         <div className="mt-3 grid grid-cols-2 gap-2">
-          {PRESETS.map((p, i) => {
-            const selected = p.id === presetId;
+          {AI_TOOLS.map((t, i) => {
+            const selected = t.id === toolId;
             return (
               <button
-                key={p.id}
+                key={t.id}
                 type="button"
-                onClick={() => setPresetId(selected ? null : p.id)}
+                onClick={() => setToolId(selected ? null : t.id)}
                 className={cn(
                   "relative flex items-center gap-2.5 rounded-xl border bg-card p-2.5 text-left transition-colors hover:border-foreground/20",
                   selected && "border-primary ring-1 ring-primary",
-                  i === PRESETS.length - 1 && "col-span-2",
+                  i === AI_TOOLS.length - 1 && "col-span-2",
                 )}
               >
                 <span
                   className={cn(
                     "grid size-8 shrink-0 place-items-center rounded-lg",
-                    p.iconClass,
+                    t.iconClass,
                   )}
                 >
-                  <p.icon className="size-4" />
+                  <t.icon className="size-4" />
                 </span>
                 <span className="min-w-0">
                   <span className="block truncate text-sm font-medium">
-                    {p.label}
+                    {t.name}
                   </span>
                   <span className="block truncate text-xs text-muted-foreground">
-                    {p.desc}
+                    {t.desc}
                   </span>
                 </span>
                 {selected && (
@@ -274,7 +383,7 @@ export function AiSidebar({ open, onClose, excalidrawApi }: Props) {
           onKeyDown={(e) => {
             if (e.key === "Enter" && !e.shiftKey) {
               e.preventDefault();
-              void addAiPlaceholder();
+              generateClickEvent();
             }
           }}
           rows={4}
@@ -283,21 +392,30 @@ export function AiSidebar({ open, onClose, excalidrawApi }: Props) {
         />
 
         <div className="mt-3 flex items-center justify-between gap-2">
-          {preset ? (
+          {tool ? (
             <span className="truncate rounded-full border px-2.5 py-1 text-xs text-muted-foreground">
-              {preset.label}
+              {tool.name}
             </span>
           ) : (
             <span />
           )}
           <Button
             size="sm"
-            disabled={!prompt.trim()}
             onClick={generateClickEvent}
             className="shrink-0 gap-1.5"
+            disabled={isLoading || !prompt.trim()}
           >
-            Generate
-            <ArrowUp className="size-4" />
+            {isLoading ? (
+              <>
+                <Loader2 className="size-4 animate-spin" />
+                Generating...
+              </>
+            ) : (
+              <>
+                Generate
+                <ArrowUp className="size-4" />
+              </>
+            )}
           </Button>
         </div>
       </div>

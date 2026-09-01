@@ -1,7 +1,6 @@
 "use client";
 
 import * as React from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Loader2, MoreHorizontal, SquareArrowOutUpRight, Trash2 } from "lucide-react";
 
@@ -82,7 +81,7 @@ export function BoardCardMenu({ board }: { board: Board }) {
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-40">
           <DropdownMenuItem
-            render={<Link href={`/dashboard/board/${board.projectId}`} />}
+            onClick={() => router.push(`/board/${board.projectId}`)}
           >
             <SquareArrowOutUpRight className="size-4" />
             Open

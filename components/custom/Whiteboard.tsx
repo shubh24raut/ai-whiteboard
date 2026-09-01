@@ -42,6 +42,30 @@ function Whiteboard({ projectId }: { projectId: string }) {
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastSavedVersion = useRef<number | null>(null);
   const inFlight = useRef(false);
+  // latest scene seen by onChange, kept so we can flush a pending save on unmount
+  const pendingScene = useRef<
+    [SceneElements, SceneAppState, SceneFiles] | null
+  >(null);
+
+  // Fetch the saved scene once, on mount. Excalidraw accepts a promise for
+  // `initialData` and shows its own loader until it resolves.
+  const [initialData] = useState(() =>
+    axios
+      .get("/api/canvas", { params: { projectId } })
+      .then(async ({ data }) => {
+        const elements = (data?.canvas?.elements ?? []) as SceneElements;
+        const files = (data?.canvas?.files ?? {}) as SceneFiles;
+        // Mark this version as already-saved so the first onChange (which
+        // Excalidraw fires right after applying initialData) doesn't re-save.
+        const { getSceneVersion } = await import("@excalidraw/excalidraw");
+        lastSavedVersion.current = getSceneVersion(elements);
+        return { elements, files, scrollToContent: true };
+      })
+      .catch((err) => {
+        console.error("Failed to load canvas:", err);
+        return null;
+      }),
+  );
 
   const saveCanvas = useCallback(
     async (
@@ -85,6 +109,7 @@ function Whiteboard({ projectId }: { projectId: string }) {
 
   const handleCanvasChange = useCallback(
     (elements: SceneElements, appState: SceneAppState, files: SceneFiles) => {
+      pendingScene.current = [elements, appState, files];
       if (saveTimer.current) clearTimeout(saveTimer.current);
 
       saveTimer.current = setTimeout(async () => {
@@ -92,9 +117,10 @@ function Whiteboard({ projectId }: { projectId: string }) {
         // actual scene content hasn't changed.
         const { getSceneVersion } = await import("@excalidraw/excalidraw");
         const version = getSceneVersion(elements);
+        pendingScene.current = null;
         if (version === lastSavedVersion.current) return;
         lastSavedVersion.current = version;
-        // void saveCanvas(elements, appState, files);
+        void saveCanvas(elements, appState, files);
       }, SAVE_DEBOUNCE_MS);
     },
     [saveCanvas],
@@ -103,13 +129,19 @@ function Whiteboard({ projectId }: { projectId: string }) {
   useEffect(() => {
     return () => {
       if (saveTimer.current) clearTimeout(saveTimer.current);
+      // flush an unsaved change so navigating away doesn't lose it
+      if (pendingScene.current) {
+        void saveCanvas(...pendingScene.current);
+        pendingScene.current = null;
+      }
     };
-  }, []);
+  }, [saveCanvas]);
 
   return (
     <div className="relative h-full w-full">
       <Excalidraw
         excalidrawAPI={setExcalidrawApi}
+        initialData={initialData}
         theme={resolvedTheme === "dark" ? "dark" : "light"}
         onChange={handleCanvasChange}
       />
