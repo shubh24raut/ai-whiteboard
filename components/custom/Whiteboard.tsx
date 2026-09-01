@@ -11,6 +11,7 @@ import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import { toast } from "@/components/ui/toast";
 import { AiButton } from "@/components/custom/AiButton";
 import { AiSidebar } from "@/components/custom/AiSidebar";
+import { useBoardCanvas } from "@/components/custom/BoardCanvasProvider";
 
 // Excalidraw accesses `window` on import, so it can't be server-rendered.
 const Excalidraw = dynamic(
@@ -36,6 +37,7 @@ type SceneFiles = any;
 
 function Whiteboard({ projectId }: { projectId: string }) {
   const { resolvedTheme } = useTheme();
+  const { registerSave } = useBoardCanvas();
   const [aiOpen, setAiOpen] = useState(false);
   const [excalidrawApi, setExcalidrawApi] =
     useState<ExcalidrawImperativeAPI | null>(null);
@@ -136,6 +138,28 @@ function Whiteboard({ projectId }: { projectId: string }) {
       }
     };
   }, [saveCanvas]);
+
+  // Save-now handler for the header button — persists whatever is on the
+  // canvas right now (same POST path as the debounced autosave).
+  const saveNow = useCallback(async () => {
+    if (!excalidrawApi) return;
+    if (saveTimer.current) {
+      clearTimeout(saveTimer.current);
+      saveTimer.current = null;
+    }
+    const elements = excalidrawApi.getSceneElements();
+    const appState = excalidrawApi.getAppState();
+    const files = excalidrawApi.getFiles();
+    const { getSceneVersion } = await import("@excalidraw/excalidraw");
+    lastSavedVersion.current = getSceneVersion(elements);
+    pendingScene.current = null;
+    await saveCanvas(elements, appState, files);
+  }, [excalidrawApi, saveCanvas]);
+
+  useEffect(() => {
+    registerSave(saveNow);
+    return () => registerSave(null);
+  }, [registerSave, saveNow]);
 
   return (
     <div className="relative h-full w-full">

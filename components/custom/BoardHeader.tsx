@@ -10,8 +10,8 @@ import { Check, ChevronLeft, Loader2, Save } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
-import { toast } from "@/components/ui/toast";
 import { ThemeToggle } from "@/components/custom/ThemeToggle";
+import { useBoardCanvas } from "@/components/custom/BoardCanvasProvider";
 
 type BoardView = "whiteboard" | "doc";
 
@@ -29,7 +29,7 @@ export function BoardHeader({
   const searchParams = useSearchParams();
   const view: BoardView = searchParams.get("view") === "doc" ? "doc" : "whiteboard";
 
-  const [isSaving, setIsSaving] = React.useState(false);
+  const { save, saving, canSave } = useBoardCanvas();
   const [savedAt, setSavedAt] = React.useState<number | null>(null);
 
   function setView(next: BoardView) {
@@ -42,18 +42,8 @@ export function BoardHeader({
   }
 
   async function handleSave() {
-    if (isSaving) return;
-    setIsSaving(true);
-    try {
-      // TODO: persist the board contents here.
-      await new Promise((r) => setTimeout(r, 500));
-      setSavedAt(Date.now());
-      toast.add({ type: "success", title: "All changes saved" });
-    } catch {
-      toast.add({ type: "error", title: "Couldn't save", description: "Try again." });
-    } finally {
-      setIsSaving(false);
-    }
+    await save();
+    setSavedAt(Date.now());
   }
 
   return (
@@ -97,7 +87,7 @@ export function BoardHeader({
 
       {/* right: actions */}
       <div className="flex items-center gap-1">
-        {savedAt && !isSaving && (
+        {savedAt && !saving && (
           <span className="mr-1 hidden items-center gap-1 text-xs text-muted-foreground sm:flex">
             <Check className="size-3.5 text-emerald-500" />
             Saved
@@ -106,10 +96,10 @@ export function BoardHeader({
         <Button
           size="sm"
           onClick={handleSave}
-          disabled={isSaving}
+          disabled={saving || !canSave}
           className="gap-2"
         >
-          {isSaving ? (
+          {saving ? (
             <Loader2 className="size-4 animate-spin" />
           ) : (
             <Save className="size-4" />
