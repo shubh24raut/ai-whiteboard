@@ -1,0 +1,190 @@
+/*
+ * Re-skins the Excalidraw UI (toolbar, islands, popovers, buttons) to match the
+ * app's shadcn tokens. Loaded AFTER excalidraw's own stylesheet so these win.
+ *
+ * The RHS values (var(--card), var(--border), …) already flip with `.dark`,
+ * so the `.theme--dark` block is byte-identical — it only exists to match
+ * Excalidraw's `.excalidraw.theme--dark` specificity.
+ */
+
+.excalidraw,
+.excalidraw.theme--dark {
+  /* brand accent — active tool, primary buttons, selection */
+  --color-primary: oklch(0.62 0.19 275);
+  --color-primary-darker: oklch(0.55 0.2 275);
+  --color-primary-darkest: oklch(0.48 0.2 275);
+  --color-primary-hover: oklch(0.58 0.2 275);
+  --color-primary-light: color-mix(in oklab, oklch(0.62 0.19 275) 16%, transparent);
+  --color-primary-light-darker: color-mix(in oklab, oklch(0.62 0.19 275) 26%, transparent);
+  --color-on-primary-container: oklch(0.62 0.19 275);
+  --color-brand-hover: oklch(0.58 0.2 275);
+  --color-brand-active: oklch(0.52 0.2 275);
+  --color-selection: oklch(0.62 0.19 275);
+  --color-surface-primary-container: color-mix(
+    in oklab,
+    oklch(0.62 0.19 275) 16%,
+    transparent
+  );
+
+  /* surfaces */
+  --island-bg-color: var(--card);
+  --default-bg-color: var(--background);
+  --popup-bg-color: var(--popover);
+  --popup-secondary-bg-color: var(--muted);
+  --popup-text-color: var(--popover-foreground);
+  --text-primary-color: var(--foreground);
+  --color-on-surface: var(--foreground);
+  --color-surface-high: var(--accent);
+  --color-surface-mid: var(--muted);
+  --color-surface-low: var(--muted);
+  --color-surface-lowest: var(--background);
+
+  /* borders + muted text */
+  --color-border-outline: var(--border);
+  --color-border-outline-variant: var(--border);
+  --color-muted: var(--muted-foreground);
+  --color-muted-background: var(--muted);
+  --color-muted-darker: var(--muted-foreground);
+  --color-disabled: var(--muted-foreground);
+
+  /* shape */
+  --border-radius-md: calc(var(--radius) * 0.75);
+  --border-radius-lg: var(--radius);
+  --ui-font: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
+}
+
+/* islands (toolbar, panels) — match the app's card treatment */
+.excalidraw .Island {
+  border: 1px solid var(--border);
+  box-shadow:
+    0 1px 2px 0 color-mix(in oklab, var(--foreground) 6%, transparent),
+    0 8px 24px -12px color-mix(in oklab, var(--foreground) 12%, transparent);
+}
+
+/* -----------------------------------------------------------------------------
+ * Swap Excalidraw's built-in tool glyphs for lucide icons.
+ *
+ * Each tool button carries data-testid="toolbar-<value>". We hide its inner
+ * <svg> and paint a lucide icon via mask-image on ::before, so it inherits the
+ * button's `color` (theme foreground, or brand indigo when the tool is active).
+ * -------------------------------------------------------------------------- */
+
+:is(
+  .excalidraw [data-testid="toolbar-lock"],
+  .excalidraw [data-testid="toolbar-hand"],
+  .excalidraw [data-testid="toolbar-selection"],
+  .excalidraw [data-testid="toolbar-rectangle"],
+  .excalidraw [data-testid="toolbar-diamond"],
+  .excalidraw [data-testid="toolbar-ellipse"],
+  .excalidraw [data-testid="toolbar-arrow"],
+  .excalidraw [data-testid="toolbar-line"],
+  .excalidraw [data-testid="toolbar-freedraw"],
+  .excalidraw [data-testid="toolbar-text"],
+  .excalidraw [data-testid="toolbar-image"],
+  .excalidraw [data-testid="toolbar-eraser"],
+  .excalidraw [data-testid="toolbar-frame"]
+) .ToolIcon__icon {
+  display: grid;
+  place-items: center;
+}
+
+:is(
+  .excalidraw [data-testid="toolbar-lock"],
+  .excalidraw [data-testid="toolbar-hand"],
+  .excalidraw [data-testid="toolbar-selection"],
+  .excalidraw [data-testid="toolbar-rectangle"],
+  .excalidraw [data-testid="toolbar-diamond"],
+  .excalidraw [data-testid="toolbar-ellipse"],
+  .excalidraw [data-testid="toolbar-arrow"],
+  .excalidraw [data-testid="toolbar-line"],
+  .excalidraw [data-testid="toolbar-freedraw"],
+  .excalidraw [data-testid="toolbar-text"],
+  .excalidraw [data-testid="toolbar-image"],
+  .excalidraw [data-testid="toolbar-eraser"],
+  .excalidraw [data-testid="toolbar-frame"]
+) .ToolIcon__icon svg {
+  display: none !important;
+}
+
+:is(
+  .excalidraw [data-testid="toolbar-lock"],
+  .excalidraw [data-testid="toolbar-hand"],
+  .excalidraw [data-testid="toolbar-selection"],
+  .excalidraw [data-testid="toolbar-rectangle"],
+  .excalidraw [data-testid="toolbar-diamond"],
+  .excalidraw [data-testid="toolbar-ellipse"],
+  .excalidraw [data-testid="toolbar-arrow"],
+  .excalidraw [data-testid="toolbar-line"],
+  .excalidraw [data-testid="toolbar-freedraw"],
+  .excalidraw [data-testid="toolbar-text"],
+  .excalidraw [data-testid="toolbar-image"],
+  .excalidraw [data-testid="toolbar-eraser"],
+  .excalidraw [data-testid="toolbar-frame"]
+) .ToolIcon__icon::before {
+  content: "";
+  width: 18px;
+  height: 18px;
+  background-color: var(--tool-color, currentColor);
+  -webkit-mask-image: var(--lucide);
+  mask-image: var(--lucide);
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+  mask-position: center;
+  -webkit-mask-size: contain;
+  mask-size: contain;
+}
+
+/* per-tool lucide icons (viewBox 0 0 24 24, stroke-based) */
+.excalidraw [data-testid="toolbar-lock"] .ToolIcon__icon {
+  --tool-color: oklch(0.62 0.03 260);
+  --lucide: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect width='18' height='11' x='3' y='11' rx='2' ry='2'/%3E%3Cpath d='M7 11V7a5 5 0 0 1 10 0v4'/%3E%3C/svg%3E");
+}
+.excalidraw [data-testid="toolbar-hand"] .ToolIcon__icon {
+  --tool-color: oklch(0.68 0.13 210);
+  --lucide: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M18 11V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2'/%3E%3Cpath d='M14 10V4a2 2 0 0 0-2-2a2 2 0 0 0-2 2v2'/%3E%3Cpath d='M10 10.5V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2v8'/%3E%3Cpath d='M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15'/%3E%3C/svg%3E");
+}
+.excalidraw [data-testid="toolbar-selection"] .ToolIcon__icon {
+  --tool-color: oklch(0.6 0.2 300);
+  --lucide: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4.037 4.688a.495.495 0 0 1 .651-.651l16 6.5a.5.5 0 0 1-.063.947l-6.124 1.58a2 2 0 0 0-1.438 1.435l-1.579 6.126a.5.5 0 0 1-.947.063z'/%3E%3C/svg%3E");
+}
+.excalidraw [data-testid="toolbar-rectangle"] .ToolIcon__icon {
+  --tool-color: oklch(0.6 0.19 255);
+  --lucide: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect width='18' height='18' x='3' y='3' rx='2'/%3E%3C/svg%3E");
+}
+.excalidraw [data-testid="toolbar-diamond"] .ToolIcon__icon {
+  --tool-color: oklch(0.66 0.16 160);
+  --lucide: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.7 10.3a2.41 2.41 0 0 0 0 3.41l7.59 7.59a2.41 2.41 0 0 0 3.41 0l7.59-7.59a2.41 2.41 0 0 0 0-3.41L13.71 2.71a2.41 2.41 0 0 0-3.41 0Z'/%3E%3C/svg%3E");
+}
+.excalidraw [data-testid="toolbar-ellipse"] .ToolIcon__icon {
+  --tool-color: oklch(0.72 0.16 65);
+  --lucide: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3C/svg%3E");
+}
+.excalidraw [data-testid="toolbar-arrow"] .ToolIcon__icon {
+  --tool-color: oklch(0.58 0.22 295);
+  --lucide: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M13 5H19V11'/%3E%3Cpath d='M19 5L5 19'/%3E%3C/svg%3E");
+}
+.excalidraw [data-testid="toolbar-line"] .ToolIcon__icon {
+  --tool-color: oklch(0.65 0.2 20);
+  --lucide: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12h14'/%3E%3C/svg%3E");
+}
+.excalidraw [data-testid="toolbar-freedraw"] .ToolIcon__icon {
+  --tool-color: oklch(0.7 0.17 50);
+  --lucide: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z'/%3E%3Cpath d='m15 5 4 4'/%3E%3C/svg%3E");
+}
+.excalidraw [data-testid="toolbar-text"] .ToolIcon__icon {
+  --tool-color: oklch(0.55 0.2 275);
+  --lucide: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 7V4h16v3'/%3E%3Cpath d='M9 20h6'/%3E%3Cpath d='M12 4v16'/%3E%3C/svg%3E");
+}
+.excalidraw [data-testid="toolbar-image"] .ToolIcon__icon {
+  --tool-color: oklch(0.66 0.17 150);
+  --lucide: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect width='18' height='18' x='3' y='3' rx='2' ry='2'/%3E%3Ccircle cx='9' cy='9' r='2'/%3E%3Cpath d='m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21'/%3E%3C/svg%3E");
+}
+.excalidraw [data-testid="toolbar-eraser"] .ToolIcon__icon {
+  --tool-color: oklch(0.62 0.22 22);
+  --lucide: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21 21H8a2 2 0 0 1-1.42-.587l-3.994-3.999a2 2 0 0 1 0-2.828l10-10a2 2 0 0 1 2.828 0l5.999 6a2 2 0 0 1 0 2.828L12.834 21'/%3E%3Cpath d='m5.082 11.09 8.828 8.828'/%3E%3C/svg%3E");
+}
+.excalidraw [data-testid="toolbar-frame"] .ToolIcon__icon {
+  --tool-color: oklch(0.62 0.03 260);
+  --lucide: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M22 6H2'/%3E%3Cpath d='M22 18H2'/%3E%3Cpath d='M6 2v20'/%3E%3Cpath d='M18 2v20'/%3E%3C/svg%3E");
+}

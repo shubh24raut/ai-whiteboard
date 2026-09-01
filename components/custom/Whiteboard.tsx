@@ -2,7 +2,9 @@
 
 import dynamic from "next/dynamic";
 import "@excalidraw/excalidraw/index.css";
+import "./whiteboard-theme.css";
 import { useCallback, useEffect, useRef } from "react";
+import { useTheme } from "next-themes";
 import axios from "axios";
 
 import { toast } from "@/components/ui/toast";
@@ -30,6 +32,7 @@ type SceneAppState = any;
 type SceneFiles = any;
 
 function Whiteboard({ projectId }: { projectId: string }) {
+  const { resolvedTheme } = useTheme();
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastSavedVersion = useRef<number | null>(null);
   const inFlight = useRef(false);
@@ -95,7 +98,10 @@ function Whiteboard({ projectId }: { projectId: string }) {
 
   return (
     <div className="h-full w-full">
-      <Excalidraw onChange={handleCanvasChange} />
+      <Excalidraw
+        theme={resolvedTheme === "dark" ? "dark" : "light"}
+        onChange={handleCanvasChange}
+      />
     </div>
   );
 }
