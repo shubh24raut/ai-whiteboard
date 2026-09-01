@@ -1,5 +1,5 @@
 import { BoardDocument } from "@/components/custom/BoardDocument";
-import { Whiteboard } from "@/components/custom/Whiteboard";
+import Whiteboard from "@/components/custom/Whiteboard";
 
 async function BoardPage({
   params,
