@@ -42,6 +42,7 @@ export async function POST(req: NextRequest) {
     elements?: unknown;
     appState?: unknown;
     files?: unknown;
+    thumbnail?: unknown;
   };
   try {
     body = await req.json();
@@ -67,13 +68,22 @@ export async function POST(req: NextRequest) {
       ? (body.files as Record<string, unknown>)
       : {};
 
+  // base64 preview: keep it only if it's a small image data-URI, else null
+  // (an empty board sends null so the listing falls back to the placeholder)
+  const thumbnail =
+    typeof body.thumbnail === "string" &&
+    body.thumbnail.startsWith("data:image/") &&
+    body.thumbnail.length <= 700_000
+      ? body.thumbnail
+      : null;
+
   // One row per board: insert, or update the existing scene.
   const [canvas] = await db
     .insert(canvasData)
-    .values({ projectId, elements, appState, files, updatedAt: new Date() })
+    .values({ projectId, elements, appState, files, thumbnail, updatedAt: new Date() })
     .onConflictDoUpdate({
       target: canvasData.projectId,
-      set: { elements, appState, files, updatedAt: new Date() },
+      set: { elements, appState, files, thumbnail, updatedAt: new Date() },
     })
     .returning();
 

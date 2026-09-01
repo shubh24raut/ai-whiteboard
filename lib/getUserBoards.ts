@@ -3,13 +3,15 @@ import { cache } from "react";
 import { currentUser } from "@clerk/nextjs/server";
 import { desc, eq } from "drizzle-orm";
 
-import { boards, db, users, type Board } from "@/db";
+import { boards, canvasData, db, users, type Board } from "@/db";
+
+export type BoardListItem = Board & { thumbnail: string | null };
 
 /**
- * Boards owned by the signed-in user, newest first.
+ * Boards owned by the signed-in user, newest first, with the canvas preview.
  * `cache()` dedupes the query across a single request (layout + page).
  */
-export const getUserBoards = cache(async (): Promise<Board[]> => {
+export const getUserBoards = cache(async (): Promise<BoardListItem[]> => {
   const user = await currentUser();
   if (!user) return [];
 
@@ -25,8 +27,16 @@ export const getUserBoards = cache(async (): Promise<Board[]> => {
   if (!localUser) return [];
 
   return db
-    .select()
+    .select({
+      id: boards.id,
+      projectId: boards.projectId,
+      userId: boards.userId,
+      name: boards.name,
+      createdAt: boards.createdAt,
+      thumbnail: canvasData.thumbnail,
+    })
     .from(boards)
+    .leftJoin(canvasData, eq(canvasData.projectId, boards.projectId))
     .where(eq(boards.userId, localUser.id))
     .orderBy(desc(boards.createdAt));
 });

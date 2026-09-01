@@ -36,6 +36,8 @@ export const canvasData = pgTable("canvas_data", {
   elements: jsonb("elements").$type<unknown[]>().default([]),
   appState: jsonb("app_state").$type<Record<string, unknown>>().default({}),
   files: jsonb("files").$type<Record<string, unknown>>().default({}),
+  // base64 PNG/JPEG data-URI preview of the canvas; null when the board is empty
+  thumbnail: text("thumbnail"),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
 

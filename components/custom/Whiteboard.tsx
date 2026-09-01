@@ -80,16 +80,41 @@ function Whiteboard({ projectId }: { projectId: string }) {
       try {
         // Reduce appState to persistable keys (drops the collaborators Map,
         // cursor/scroll/selection state, etc.).
-        const { serializeAsJSON } = await import("@excalidraw/excalidraw");
+        const excalidraw = await import("@excalidraw/excalidraw");
         const scene = JSON.parse(
-          serializeAsJSON(elements, appState, files ?? {}, "local"),
+          excalidraw.serializeAsJSON(elements, appState, files ?? {}, "local"),
         );
+
+        // Small JPEG preview of the canvas — null when the board is empty so
+        // the dashboard listing keeps the placeholder tile.
+        let thumbnail: string | null = null;
+        if (scene.elements.length > 0) {
+          try {
+            const canvas = await excalidraw.exportToCanvas({
+              elements: scene.elements,
+              files: files ?? null,
+              appState: {
+                ...scene.appState,
+                exportBackground: true,
+                viewBackgroundColor: "#ffffff",
+              },
+              getDimensions: (width: number, height: number) => {
+                const scale = Math.min(1, 480 / Math.max(width, height));
+                return { width: width * scale, height: height * scale, scale };
+              },
+            });
+            thumbnail = canvas.toDataURL("image/jpeg", 0.7);
+          } catch (e) {
+            console.warn("Thumbnail export failed:", e);
+          }
+        }
 
         await axios.post("/api/canvas", {
           projectId,
           elements: scene.elements,
           appState: scene.appState,
           files: scene.files,
+          thumbnail,
         });
 
         toast.add({ type: "success", title: "Canvas saved" });
