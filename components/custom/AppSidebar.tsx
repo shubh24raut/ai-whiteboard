@@ -32,6 +32,7 @@ import {
   SidebarRail,
   SidebarSeparator,
 } from "@/components/ui/sidebar";
+import CreateNewBoardDialogue from "./CreateNewBoardDialogue";
 
 const MAX_FREE_BOARDS = 3;
 
@@ -60,10 +61,7 @@ export function AppSidebar({ boardsCreated = 0 }: { boardsCreated?: number }) {
   return (
     <Sidebar collapsible="icon">
       <SidebarHeader className="gap-3 border-b">
-        <Link
-          href="/dashboard"
-          className="flex items-center gap-2.5 px-1 py-1"
-        >
+        <Link href="/dashboard" className="flex items-center gap-2.5 px-1 py-1">
           <div className="flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-linear-to-br from-indigo-500/20 to-sky-400/20 ring-1 ring-border">
             <Image src="/logo.svg" alt="Inkline" width={22} height={22} />
           </div>
@@ -75,15 +73,7 @@ export function AppSidebar({ boardsCreated = 0 }: { boardsCreated?: number }) {
           </div>
         </Link>
 
-        <Button
-          size="default"
-          className="w-full justify-center gap-2 shadow-sm group-data-[collapsible=icon]:size-8 group-data-[collapsible=icon]:p-0"
-        >
-          <Plus className="size-4" />
-          <span className="group-data-[collapsible=icon]:hidden">
-            Create New Board
-          </span>
-        </Button>
+        <CreateNewBoardDialogue />
       </SidebarHeader>
 
       <SidebarContent>

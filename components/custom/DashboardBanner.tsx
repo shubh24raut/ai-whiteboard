@@ -4,6 +4,7 @@ import { useUser } from "@clerk/nextjs";
 import { Plus, WandSparkles } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import CreateNewBoardDialogue from "./CreateNewBoardDialogue";
 
 export function DashboardBanner() {
   const { user } = useUser();
@@ -26,10 +27,7 @@ export function DashboardBanner() {
         </div>
 
         <div className="flex flex-wrap gap-2 self-start sm:self-auto">
-          <Button size="lg" className="gap-2">
-            <Plus className="size-4" />
-            Create New Whiteboard
-          </Button>
+          <CreateNewBoardDialogue />
           <Button
             size="lg"
             variant="outline"

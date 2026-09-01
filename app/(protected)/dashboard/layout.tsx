@@ -2,18 +2,20 @@ import React from "react";
 
 import { AppSidebar } from "@/components/custom/AppSidebar";
 import { ThemeToggle } from "@/components/custom/ThemeToggle";
-import { Separator } from "@/components/ui/separator";
 import {
   SidebarInset,
   SidebarProvider,
   SidebarTrigger,
 } from "@/components/ui/sidebar";
+import { getUserBoards } from "@/lib/getUserBoards";
 import { UserButton } from "@clerk/nextjs";
 
-function DashboardLayout({ children }: { children: React.ReactNode }) {
+async function DashboardLayout({ children }: { children: React.ReactNode }) {
+  const boards = await getUserBoards();
+
   return (
     <SidebarProvider>
-      <AppSidebar />
+      <AppSidebar boardsCreated={boards.length} />
       <SidebarInset>
         <header className="sticky top-0 z-10 flex h-14 shrink-0 items-center gap-2 border-b bg-background/80 px-4 backdrop-blur">
           <div className="flex w-full items-center justify-between">

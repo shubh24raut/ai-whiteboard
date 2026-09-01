@@ -5,6 +5,7 @@ import Provider from "./provider";
 import { Inter, Raleway, Nunito_Sans } from "next/font/google";
 import { cn } from "@/lib/utils";
 import { ThemeProvider } from "@/components/theme-provider";
+import { Toaster } from "@/components/ui/toast";
 
 const nunitoSansHeading = Nunito_Sans({subsets:['latin'],variable:'--font-heading'});
 
@@ -43,6 +44,7 @@ export default function RootLayout({
           disableTransitionOnChange
         >
           <Provider>{children}</Provider>
+          <Toaster />
         </ThemeProvider>
       </body>
     </html>
