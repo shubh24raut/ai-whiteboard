@@ -1,5 +1,6 @@
 import {
   integer,
+  jsonb,
   pgTable,
   serial,
   text,
@@ -23,6 +24,16 @@ export const boards = pgTable("boards", {
     .references(() => users.id, { onDelete: "cascade" }),
   name: text("name").notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const canvasData = pgTable("canvas_data", {
+  id: serial("id").primaryKey(),
+  projectId: varchar("project_id").references(() => boards.projectId, {
+    onDelete: "cascade",
+  }),
+  elements: jsonb("elements"),
+  appState: jsonb("app_state"),
+  files: jsonb("files"),
 });
 
 export type User = typeof users.$inferSelect;
