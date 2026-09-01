@@ -130,3 +130,8 @@
     cursor: pointer;
     }
 }
+@keyframes ai-shimmer {
+  to {
+    background-position: -200% 0;
+  }
+}

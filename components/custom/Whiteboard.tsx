@@ -3,11 +3,13 @@
 import dynamic from "next/dynamic";
 import "@excalidraw/excalidraw/index.css";
 import "./whiteboard-theme.css";
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useTheme } from "next-themes";
 import axios from "axios";
 
 import { toast } from "@/components/ui/toast";
+import { AiButton } from "@/components/custom/AiButton";
+import { AiSidebar } from "@/components/custom/AiSidebar";
 
 // Excalidraw accesses `window` on import, so it can't be server-rendered.
 const Excalidraw = dynamic(
@@ -33,12 +35,17 @@ type SceneFiles = any;
 
 function Whiteboard({ projectId }: { projectId: string }) {
   const { resolvedTheme } = useTheme();
+  const [aiOpen, setAiOpen] = useState(false);
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastSavedVersion = useRef<number | null>(null);
   const inFlight = useRef(false);
 
   const saveCanvas = useCallback(
-    async (elements: SceneElements, appState: SceneAppState, files: SceneFiles) => {
+    async (
+      elements: SceneElements,
+      appState: SceneAppState,
+      files: SceneFiles,
+    ) => {
       if (inFlight.current) return;
       inFlight.current = true;
       try {
@@ -84,7 +91,7 @@ function Whiteboard({ projectId }: { projectId: string }) {
         const version = getSceneVersion(elements);
         if (version === lastSavedVersion.current) return;
         lastSavedVersion.current = version;
-        void saveCanvas(elements, appState, files);
+        // void saveCanvas(elements, appState, files);
       }, SAVE_DEBOUNCE_MS);
     },
     [saveCanvas],
@@ -97,11 +104,21 @@ function Whiteboard({ projectId }: { projectId: string }) {
   }, []);
 
   return (
-    <div className="h-full w-full">
+    <div className="relative h-full w-full">
       <Excalidraw
         theme={resolvedTheme === "dark" ? "dark" : "light"}
         onChange={handleCanvasChange}
       />
+
+      {/* floating AI trigger — sits just left of Excalidraw's "?" help button */}
+      {!aiOpen && (
+        <AiButton
+          onClick={() => setAiOpen(true)}
+          className="absolute bottom-4 right-14 z-20"
+        />
+      )}
+
+      <AiSidebar open={aiOpen} onClose={() => setAiOpen(false)} />
     </div>
   );
 }
