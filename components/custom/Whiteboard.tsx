@@ -6,6 +6,7 @@ import "./whiteboard-theme.css";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTheme } from "next-themes";
 import axios from "axios";
+import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 
 import { toast } from "@/components/ui/toast";
 import { AiButton } from "@/components/custom/AiButton";
@@ -36,6 +37,8 @@ type SceneFiles = any;
 function Whiteboard({ projectId }: { projectId: string }) {
   const { resolvedTheme } = useTheme();
   const [aiOpen, setAiOpen] = useState(false);
+  const [excalidrawApi, setExcalidrawApi] =
+    useState<ExcalidrawImperativeAPI | null>(null);
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastSavedVersion = useRef<number | null>(null);
   const inFlight = useRef(false);
@@ -106,6 +109,7 @@ function Whiteboard({ projectId }: { projectId: string }) {
   return (
     <div className="relative h-full w-full">
       <Excalidraw
+        excalidrawAPI={setExcalidrawApi}
         theme={resolvedTheme === "dark" ? "dark" : "light"}
         onChange={handleCanvasChange}
       />
@@ -118,7 +122,11 @@ function Whiteboard({ projectId }: { projectId: string }) {
         />
       )}
 
-      <AiSidebar open={aiOpen} onClose={() => setAiOpen(false)} />
+      <AiSidebar
+        open={aiOpen}
+        onClose={() => setAiOpen(false)}
+        excalidrawApi={excalidrawApi}
+      />
     </div>
   );
 }

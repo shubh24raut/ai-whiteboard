@@ -15,6 +15,7 @@ import {
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 
 type Preset = {
   id: string;
@@ -22,6 +23,12 @@ type Preset = {
   desc: string;
   icon: React.ComponentType<{ className?: string }>;
   iconClass: string;
+};
+
+type Props = {
+  open: boolean;
+  onClose: () => void;
+  excalidrawApi: ExcalidrawImperativeAPI | null;
 };
 
 const PRESETS: Preset[] = [
@@ -62,24 +69,118 @@ const PRESETS: Preset[] = [
   },
 ];
 
-export function AiSidebar({
-  open,
-  onClose,
-}: {
-  open: boolean;
-  onClose: () => void;
-}) {
+export function AiSidebar({ open, onClose, excalidrawApi }: Props) {
+  const AI_PLACEHOLDER_ID = "ai-placeholder";
   const [presetId, setPresetId] = React.useState<string | null>(null);
   const [prompt, setPrompt] = React.useState("");
 
   const preset = PRESETS.find((p) => p.id === presetId) ?? null;
 
-  function handleGenerate() {
-    const text = prompt.trim();
-    if (!text) return;
-    // TODO: wire to the AI endpoint
-    console.log("ai generate:", { preset: presetId, prompt: text });
-  }
+  const PLACEHOLDER_W = 460;
+  const PLACEHOLDER_H = 280;
+
+  const getDropPosition = () => {
+    if (!excalidrawApi) return { x: 0, y: 0 };
+
+    const elements = excalidrawApi
+      .getSceneElements()
+      .filter((e) => !e.isDeleted);
+
+    // Board has content: drop just to the right of it.
+    if (elements.length > 0) {
+      const maxRight = Math.max(...elements.map((e) => e.x + e.width));
+      const minTop = Math.min(...elements.map((e) => e.y));
+      return { x: maxRight + 100, y: minTop };
+    }
+
+    // Empty board: drop at the centre of whatever the user is currently viewing.
+    const { scrollX, scrollY, width, height, zoom } =
+      excalidrawApi.getAppState();
+    return {
+      x: -scrollX + width / 2 / zoom.value - PLACEHOLDER_W / 2,
+      y: -scrollY + height / 2 / zoom.value - PLACEHOLDER_H / 2,
+    };
+  };
+
+  const addAiPlaceholder = async () => {
+    if (!excalidrawApi) return;
+    // Excalidraw touches `window` on import, so load it lazily on the client.
+    const { convertToExcalidrawElements } = await import(
+      "@excalidraw/excalidraw"
+    );
+    const { x, y } = getDropPosition();
+    const subtitle = preset
+      ? `Preparing your ${preset.label.toLowerCase()}…`
+      : "Preparing your diagram…";
+
+    const pad = 32;
+    const bar = {
+      type: "rectangle" as const,
+      height: 26,
+      strokeColor: "transparent",
+      backgroundColor: "#d0bfff",
+      fillStyle: "solid" as const,
+      strokeWidth: 1,
+      roughness: 0,
+      roundness: { type: 3 as const },
+    };
+
+    const placeholderElements = convertToExcalidrawElements([
+      // card
+      {
+        type: "rectangle",
+        id: AI_PLACEHOLDER_ID,
+        x,
+        y,
+        width: PLACEHOLDER_W,
+        height: PLACEHOLDER_H,
+        strokeColor: "#6741d9",
+        backgroundColor: "#f3f0ff",
+        fillStyle: "hachure",
+        strokeWidth: 2,
+        roughness: 1,
+        roundness: { type: 3 },
+      },
+      // heading
+      {
+        type: "text",
+        x: x + pad,
+        y: y + pad,
+        text: "✨ Generating with AI",
+        fontSize: 28,
+        fontFamily: 1,
+        strokeColor: "#6741d9",
+      },
+      // subtitle
+      {
+        type: "text",
+        x: x + pad,
+        y: y + pad + 44,
+        text: subtitle,
+        fontSize: 16,
+        fontFamily: 1,
+        strokeColor: "#868e96",
+      },
+      // skeleton bars
+      { ...bar, x: x + pad, y: y + pad + 92, width: PLACEHOLDER_W - pad * 2 },
+      { ...bar, x: x + pad, y: y + pad + 130, width: PLACEHOLDER_W - pad * 2 - 20 },
+      { ...bar, x: x + pad, y: y + pad + 168, width: (PLACEHOLDER_W - pad * 2) * 0.55 },
+    ]);
+
+    const currentElements = excalidrawApi.getSceneElements();
+    excalidrawApi.updateScene({
+      elements: [...currentElements, ...placeholderElements],
+    });
+    // Make sure the new element is actually in view.
+    excalidrawApi.scrollToContent(placeholderElements, {
+      fitToContent: true,
+      animate: true,
+    });
+  };
+
+  const generateClickEvent = () => {
+    void addAiPlaceholder();
+  };
 
   if (!open) return null;
 
@@ -173,7 +274,7 @@ export function AiSidebar({
           onKeyDown={(e) => {
             if (e.key === "Enter" && !e.shiftKey) {
               e.preventDefault();
-              handleGenerate();
+              void addAiPlaceholder();
             }
           }}
           rows={4}
@@ -192,7 +293,7 @@ export function AiSidebar({
           <Button
             size="sm"
             disabled={!prompt.trim()}
-            onClick={handleGenerate}
+            onClick={generateClickEvent}
             className="shrink-0 gap-1.5"
           >
             Generate
