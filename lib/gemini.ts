@@ -69,7 +69,11 @@ async function* ask(
  * overloaded or silent can still be swapped for the next one.
  * Throws when no model answers, or when `signal` is aborted.
  */
-export async function streamGemini(request: Request, signal: AbortSignal) {
+export async function streamGemini(
+  request: Request,
+  signal: AbortSignal,
+  models = MODELS,
+) {
   const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
   const startedAt = Date.now();
   let failure: unknown;
@@ -79,7 +83,7 @@ export async function streamGemini(request: Request, signal: AbortSignal) {
       if (Date.now() - startedAt > RETRY_WITHIN_MS) break;
       await new Promise((r) => setTimeout(r, RETRY_DELAY_MS));
     }
-    for (const model of MODELS) {
+    for (const model of models) {
       const chunks = ask(ai, model, request, signal);
       try {
         for (;;) {
@@ -96,4 +100,34 @@ export async function streamGemini(request: Request, signal: AbortSignal) {
     }
   }
   throw failure;
+}
+
+const MAX_ANSWERS = 3;
+/** Don't start over after this long: the host stops the route at 120 s. */
+const START_OVER_WITHIN_MS = 45_000;
+
+/**
+ * Waits for a whole answer and turns it into a value with `parse`. Answers do
+ * get cut off halfway, and nobody has seen this one yet, so it then starts over
+ * with the next model.
+ */
+export async function askGemini<T>(
+  request: Request,
+  signal: AbortSignal,
+  parse: (text: string) => T,
+): Promise<T> {
+  const startedAt = Date.now();
+  for (let attempt = 0; ; attempt++) {
+    const models = [...MODELS.slice(attempt), ...MODELS.slice(0, attempt)];
+    const { first, chunks } = await streamGemini(request, signal, models);
+    try {
+      let text = first.text!;
+      for await (const chunk of chunks) text += chunk.text ?? "";
+      return parse(text);
+    } catch (err) {
+      const late = Date.now() - startedAt > START_OVER_WITHIN_MS;
+      if (signal.aborted || late || attempt + 1 >= MAX_ANSWERS) throw err;
+      console.warn("The AI answer was cut off or unusable:", err);
+    }
+  }
 }

@@ -5,7 +5,7 @@ import { aiRequests, db } from "@/db";
 import { MAX_AI_REQUEST_LENGTH, type AiErrorCode } from "@/lib/aiErrors";
 import { takeAiRequest } from "@/lib/aiLimit";
 import { AI_DEFAULT_PROMPT, AI_TOOLS } from "@/lib/aiPrompts";
-import { isBusy, streamGemini } from "@/lib/gemini";
+import { askGemini, isBusy } from "@/lib/gemini";
 import { getLocalUser } from "@/lib/getLocalUser";
 import { guardBoard } from "@/lib/guardBoard";
 
@@ -93,6 +93,18 @@ const responseSchema = {
   propertyOrdering: ["title", "elements", "connections"],
 };
 
+function parseDiagram(text: string) {
+  const diagram = JSON.parse(text) as {
+    title?: string;
+    elements?: unknown[];
+    connections?: unknown[];
+  };
+  if (!diagram.elements?.length) {
+    throw new Error("The model returned no drawable elements");
+  }
+  return { ...diagram, connections: diagram.connections ?? [] };
+}
+
 const fail = (code: AiErrorCode, status: number) =>
   NextResponse.json({ code }, { status });
 
@@ -159,7 +171,7 @@ Every connection needs "from" and "to" set to real element ids, plus a short "la
 Do not include markdown.`;
 
   try {
-    const { first, chunks } = await streamGemini(
+    const diagramResult = await askGemini(
       {
         contents: finalPrompt,
         config: {
@@ -169,19 +181,8 @@ Do not include markdown.`;
         },
       },
       req.signal,
+      parseDiagram,
     );
-    let raw = first.text!;
-    for await (const chunk of chunks) raw += chunk.text ?? "";
-
-    const diagramResult = JSON.parse(raw) as {
-      title?: string;
-      elements?: unknown[];
-      connections?: unknown[];
-    };
-    if (!diagramResult.elements?.length) {
-      throw new Error("The model returned no drawable elements");
-    }
-    diagramResult.connections ??= [];
 
     const [{ id: requestId }] = await db
       .insert(aiRequests)

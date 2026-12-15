@@ -7,7 +7,7 @@ vi.mock("@google/genai", () => ({
     models = { generateContentStream: stream };
   },
 }));
-const { isBusy, streamGemini } = await import("@/lib/gemini");
+const { askGemini, isBusy, streamGemini } = await import("@/lib/gemini");
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -59,4 +59,33 @@ test("cancelling stops at once and tries nothing else", async () => {
   controller.abort();
   expect(await result).toBeInstanceOf(Error);
   expect(stream).toHaveBeenCalledTimes(1);
+});
+
+const cutOff = async () =>
+  (async function* () {
+    yield { text: '{"a":' };
+    throw new Error("Incomplete JSON segment at the end");
+  })();
+const whole = async () =>
+  (async function* () {
+    yield { text: '{"a":' };
+    yield { text: "1}" };
+  })();
+const ask = () =>
+  askGemini(
+    { contents: "x", config: {} },
+    new AbortController().signal,
+    JSON.parse,
+  );
+
+test("an answer cut off halfway is asked for again, from another model", async () => {
+  stream.mockImplementationOnce(cutOff).mockImplementation(whole);
+  expect(await ask()).toEqual({ a: 1 });
+  expect(new Set(models()).size).toBe(2);
+});
+
+test("it doesn't keep starting over forever", async () => {
+  stream.mockImplementation(cutOff);
+  await expect(ask()).rejects.toThrow("Incomplete");
+  expect(stream).toHaveBeenCalledTimes(3);
 });
