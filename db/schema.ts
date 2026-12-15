@@ -1,4 +1,5 @@
 import {
+  boolean,
   integer,
   jsonb,
   pgTable,
@@ -41,7 +42,27 @@ export const canvasData = pgTable("canvas_data", {
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
 
+export const docData = pgTable("doc_data", {
+  id: serial("id").primaryKey(),
+  // One doc per board → unique, like canvas_data.
+  projectId: varchar("project_id")
+    .notNull()
+    .unique()
+    .references(() => boards.projectId, { onDelete: "cascade" }),
+  title: text("title").notNull().default(""),
+  // Tiptap document JSON. Unreviewed AI text is an "aiDraft" node inside it.
+  content: jsonb("content").$type<Record<string, unknown>>(),
+  // True when there is a title or any text; drives the dashboard "Doc" label.
+  hasContent: boolean("has_content").notNull().default(false),
+  // Goes up by one per save, so a tab holding an old copy can't overwrite a newer one.
+  version: integer("version").notNull().default(1),
+  // Which editor session wrote this version (see lib/docStore.ts).
+  savedBy: varchar("saved_by"),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
 export type User = typeof users.$inferSelect;
 export type NewUser = typeof users.$inferInsert;
 export type Board = typeof boards.$inferSelect;
 export type CanvasData = typeof canvasData.$inferSelect;
+export type DocData = typeof docData.$inferSelect;

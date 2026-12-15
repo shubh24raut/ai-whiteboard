@@ -11,9 +11,9 @@ async function BoardPage({
   const [{ projectId }, { view }] = await Promise.all([params, searchParams]);
 
   return view === "doc" ? (
-    <BoardDocument projectId={projectId} />
+    <BoardDocument key={projectId} projectId={projectId} />
   ) : (
-    <Whiteboard projectId={projectId} />
+    <Whiteboard key={projectId} projectId={projectId} />
   );
 }
 

@@ -1,11 +1,12 @@
 "use client";
 
 import * as React from "react";
-import { ArrowUp, Loader2, Sparkles, X } from "lucide-react";
+import { ArrowUp, Loader2, Sparkles } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { AiPanelShell } from "@/components/custom/AiPanelShell";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 
 import { AI_TOOLS, buildAiPrompt, type AiToolId } from "@/lib/aiPrompts";
@@ -306,10 +307,9 @@ export function AiSidebar({ open, onClose, excalidrawApi }: Props) {
 
     let scene;
     try {
-      scene = convertToExcalidrawElements([
-        ...nodes,
-        ...arrows,
-      ] as Parameters<typeof convertToExcalidrawElements>[0]);
+      scene = convertToExcalidrawElements([...nodes, ...arrows] as Parameters<
+        typeof convertToExcalidrawElements
+      >[0]);
     } catch {
       // a bad arrow shouldn't lose the whole diagram — retry with nodes only
       try {
@@ -324,9 +324,7 @@ export function AiSidebar({ open, onClose, excalidrawApi }: Props) {
     }
 
     const ids = new Set(placeholderIdsRef.current);
-    const kept = excalidrawApi
-      .getSceneElements()
-      .filter((e) => !ids.has(e.id));
+    const kept = excalidrawApi.getSceneElements().filter((e) => !ids.has(e.id));
     excalidrawApi.updateScene({ elements: [...kept, ...scene] });
     placeholderIdsRef.current = [];
     excalidrawApi.scrollToContent(scene, { fitToContent: true, animate: true });
@@ -365,38 +363,13 @@ export function AiSidebar({ open, onClose, excalidrawApi }: Props) {
     }
   };
 
-
-
   if (!open) return null;
 
   return (
-    <aside
-      className={cn(
-        "absolute right-4 top-4 z-30 flex max-h-[calc(100%-2rem)] w-92 max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-2xl border bg-background shadow-2xl",
-        "animate-in slide-in-from-right-4 fade-in duration-200",
-      )}
+    <AiPanelShell
+      subtitle="Turn your ideas into visual content"
+      onClose={onClose}
     >
-      {/* header */}
-      <div className="relative flex items-start gap-3 p-4">
-        <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-linear-to-br from-indigo-500 to-violet-600 text-white shadow-sm">
-          <Sparkles className="size-5" />
-        </span>
-        <div className="min-w-0 pr-6">
-          <h3 className="font-semibold">AI Helper</h3>
-          <p className="text-xs text-muted-foreground">
-            Turn your ideas into visual content
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Close AI Helper"
-          className="absolute right-3 top-3 rounded-md p-1 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-        >
-          <X className="size-4" />
-        </button>
-      </div>
-
       {/* tools */}
       <div className="min-h-0 flex-1 overflow-y-auto border-t px-4 py-3">
         <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
@@ -497,15 +470,6 @@ export function AiSidebar({ open, onClose, excalidrawApi }: Props) {
           </Button>
         </div>
       </div>
-
-      {/* footer */}
-      <div className="flex items-center justify-between border-t px-4 py-2.5 text-xs text-muted-foreground">
-        <span>AI generated content can be edited afterwards</span>
-        <span className="flex items-center gap-1">
-          <Sparkles className="size-3" />
-          AI
-        </span>
-      </div>
-    </aside>
+    </AiPanelShell>
   );
 }

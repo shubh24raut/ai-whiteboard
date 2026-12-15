@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { formatDistanceToNow } from "date-fns";
-import { PenLine } from "lucide-react";
+import { FileText, PenLine } from "lucide-react";
 
 import type { BoardListItem } from "@/lib/getUserBoards";
 import { BoardCardMenu } from "@/components/custom/BoardCardMenu";
@@ -11,6 +11,17 @@ export function BoardCard({ board }: { board: BoardListItem }) {
       <div className="absolute right-2 top-2 z-10 opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100">
         <BoardCardMenu board={board} />
       </div>
+
+      {board.hasDoc && (
+        <Link
+          href={`/board/${board.projectId}?view=doc`}
+          aria-label={`Open the doc for ${board.name}`}
+          className="absolute left-2 top-2 z-10 inline-flex h-8 items-center gap-1.5 rounded-lg border bg-background px-2.5 text-xs font-medium outline-none transition-colors hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/50"
+        >
+          <FileText className="size-3.5" />
+          Doc
+        </Link>
+      )}
 
       <Link href={`/board/${board.projectId}`} className="flex flex-col">
         {/* preview */}
@@ -47,7 +58,9 @@ export function BoardCard({ board }: { board: BoardListItem }) {
           </span>
           <span className="text-xs text-muted-foreground">
             Created{" "}
-            {formatDistanceToNow(new Date(board.createdAt), { addSuffix: true })}
+            {formatDistanceToNow(new Date(board.createdAt), {
+              addSuffix: true,
+            })}
             {" · "}by you
           </span>
         </div>

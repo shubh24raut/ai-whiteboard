@@ -2,48 +2,51 @@
 
 import * as React from "react";
 
-type SaveFn = () => Promise<void>;
+import type { AutoSaver, SaveStatus } from "@/lib/autoSaver";
+
+// The header only needs the status and "save now", whatever is being saved.
+type AnySaver = Pick<
+  AutoSaver<unknown>,
+  "flush" | "subscribe" | "getStatus" | "message"
+>;
 
 type BoardCanvasCtx = {
-  /** The canvas registers the function that persists its current scene. */
-  registerSave: (fn: SaveFn | null) => void;
-  /** Trigger a save from anywhere (e.g. the header button). No-ops if nothing registered. */
-  save: SaveFn;
-  /** True while a save triggered through `save()` is in flight. */
-  saving: boolean;
-  /** Whether a save handler is currently registered. */
+  /** The open view attaches its autosaver once its content has loaded. */
+  attachSaver: (saver: AnySaver | null) => void;
+  /** Save now (e.g. the header button). No-ops if nothing is attached. */
+  save: () => Promise<void>;
   canSave: boolean;
+  status: SaveStatus;
+  /** Reason the last save was refused, if the server gave one. */
+  message: string | null;
 };
 
 const Ctx = React.createContext<BoardCanvasCtx | null>(null);
+
+const noSubscription = () => () => {};
+const idle = (): SaveStatus => "idle";
 
 export function BoardCanvasProvider({
   children,
 }: {
   children: React.ReactNode;
 }) {
-  const saveRef = React.useRef<SaveFn | null>(null);
-  const [saving, setSaving] = React.useState(false);
-  const [canSave, setCanSave] = React.useState(false);
+  const [saver, attachSaver] = React.useState<AnySaver | null>(null);
 
-  const registerSave = React.useCallback((fn: SaveFn | null) => {
-    saveRef.current = fn;
-    setCanSave(!!fn);
-  }, []);
+  const status = React.useSyncExternalStore(
+    saver?.subscribe ?? noSubscription,
+    saver?.getStatus ?? idle,
+    idle,
+  );
+  const message = saver?.message ?? null;
 
   const save = React.useCallback(async () => {
-    if (!saveRef.current || saving) return;
-    setSaving(true);
-    try {
-      await saveRef.current();
-    } finally {
-      setSaving(false);
-    }
-  }, [saving]);
+    await saver?.flush();
+  }, [saver]);
 
   const value = React.useMemo(
-    () => ({ registerSave, save, saving, canSave }),
-    [registerSave, save, saving, canSave],
+    () => ({ attachSaver, save, canSave: !!saver, status, message }),
+    [save, saver, status, message],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
