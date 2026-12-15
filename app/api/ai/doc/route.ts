@@ -1,4 +1,3 @@
-import { GoogleGenAI } from "@google/genai";
 import { eq } from "drizzle-orm";
 import { NextRequest, NextResponse } from "next/server";
 
@@ -8,23 +7,11 @@ import { takeAiRequest } from "@/lib/aiLimit";
 import { describeCanvas } from "@/lib/describeCanvas";
 import type { DocAiErrorCode, DocAiEvent } from "@/lib/docAi";
 import { buildDocPrompt, DOC_TYPES } from "@/lib/docPrompts";
+import { isBusy, streamGemini } from "@/lib/gemini";
 import { guardBoard } from "@/lib/guardBoard";
 
 // A long draft can take a while to stream.
 export const maxDuration = 120;
-
-// Same order and reasoning as /api/ai/generate: the steady model leads.
-const MODELS = [
-  "gemini-3.5-flash-lite",
-  "gemini-3.7-flash",
-  "gemini-3.1-pro-preview",
-];
-const RETRY_DELAY_MS = 700;
-
-const isBusy = (err: unknown) =>
-  /\b(503|429|UNAVAILABLE|RESOURCE_EXHAUSTED|overloaded|high demand)\b/i.test(
-    err instanceof Error ? err.message : String(err),
-  );
 
 const fail = (code: DocAiErrorCode, status: number) =>
   NextResponse.json({ code }, { status });
@@ -70,47 +57,21 @@ export async function POST(req: NextRequest) {
   if (code) return fail(code, 429);
 
   const { system, user } = buildDocPrompt(type, request, drawing);
-  const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 
-  // Wait for the first words before answering, so an overloaded model can
-  // still be retried or swapped for the next one.
-  const start = async (model: string) => {
-    const stream = await ai.models.generateContentStream({
-      model,
-      contents: user,
-      config: {
-        systemInstruction: system,
-        temperature: 0.4,
-        abortSignal: req.signal,
+  let started: Awaited<ReturnType<typeof streamGemini>>;
+  try {
+    started = await streamGemini(
+      {
+        contents: user,
+        config: { systemInstruction: system, temperature: 0.4 },
       },
-    });
-    const chunks = stream[Symbol.asyncIterator]();
-    for (;;) {
-      const { value, done } = await chunks.next();
-      if (done) throw new Error("The model returned an empty response");
-      if (value.text) return { chunks, first: value };
-    }
-  };
-
-  let started: Awaited<ReturnType<typeof start>> | null = null;
-  let lastError: unknown;
-  attempts: for (const model of MODELS) {
-    for (let attempt = 0; attempt < 2; attempt++) {
-      try {
-        started = await start(model);
-        break attempts;
-      } catch (err) {
-        lastError = err;
-        if (req.signal.aborted) return fail("failed", 499);
-        if (!isBusy(err)) break; // a real error: try the next model
-        await new Promise((r) => setTimeout(r, RETRY_DELAY_MS));
-      }
-    }
-  }
-  if (!started) {
+      req.signal,
+    );
+  } catch (err) {
+    if (req.signal.aborted) return fail("failed", 499);
     await refund();
-    console.error("AI doc failed:", lastError);
-    return isBusy(lastError) ? fail("busy", 503) : fail("failed", 502);
+    console.error("AI doc failed:", err);
+    return isBusy(err) ? fail("busy", 503) : fail("failed", 502);
   }
 
   await db.insert(aiRequests).values({
@@ -130,7 +91,7 @@ export async function POST(req: NextRequest) {
   const stream = new ReadableStream<Uint8Array>({
     async start(controller) {
       try {
-        let chunk: typeof first | undefined = first;
+        let chunk: typeof first | void = first;
         let finishReason: string | undefined;
         while (chunk) {
           if (chunk.text) {

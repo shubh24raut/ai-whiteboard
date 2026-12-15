@@ -1,35 +1,16 @@
-import { GoogleGenAI, Type } from "@google/genai";
+import { Type } from "@google/genai";
 import { NextRequest, NextResponse } from "next/server";
 
 import { aiRequests, db } from "@/db";
 import { MAX_AI_REQUEST_LENGTH, type AiErrorCode } from "@/lib/aiErrors";
 import { takeAiRequest } from "@/lib/aiLimit";
 import { AI_DEFAULT_PROMPT, AI_TOOLS } from "@/lib/aiPrompts";
+import { isBusy, streamGemini } from "@/lib/gemini";
 import { getLocalUser } from "@/lib/getLocalUser";
 import { guardBoard } from "@/lib/guardBoard";
 
 // A large diagram can take a while to come back.
 export const maxDuration = 120;
-
-// Primary model, then fallbacks tried in order when one is overloaded (503).
-// Only 3.x models — new API keys can't call the 2.5 line anymore.
-// flash-lite leads: it's stable and rarely rate-limited; 3.7-flash is the
-// flagship but frequently returns 503 under load.
-const MODELS = [
-  "gemini-3.5-flash-lite",
-  "gemini-3.7-flash",
-  "gemini-3.1-pro-preview",
-];
-const MAX_RETRIES_PER_MODEL = 2;
-
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-
-const isTransient = (err: unknown) => {
-  const msg = err instanceof Error ? err.message : String(err);
-  return /\b(503|429|UNAVAILABLE|RESOURCE_EXHAUSTED|overloaded|high demand)\b/i.test(
-    msg,
-  );
-};
 
 // Forces the model to return { title, elements, connections }:
 //  - elements   = the shapes / text nodes (Excalidraw-style skeletons)
@@ -178,38 +159,19 @@ Every connection needs "from" and "to" set to real element ids, plus a short "la
 Do not include markdown.`;
 
   try {
-    const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
-
-    // Walk the model list; on a transient error (503/429) back off and retry,
-    // then fall through to the next model.
-    let raw: string | undefined;
-    let lastErr: unknown;
-
-    outer: for (const model of MODELS) {
-      for (let attempt = 0; attempt <= MAX_RETRIES_PER_MODEL; attempt++) {
-        try {
-          const response = await ai.models.generateContent({
-            model,
-            contents: finalPrompt,
-            config: {
-              responseMimeType: "application/json",
-              responseSchema,
-              temperature: 0.3,
-            },
-          });
-          raw = response.text;
-          break outer;
-        } catch (err) {
-          lastErr = err;
-          if (!isTransient(err)) break; // real error — try the next model
-          if (attempt < MAX_RETRIES_PER_MODEL) {
-            await sleep(500 * 2 ** attempt); // 500ms, 1s
-          }
-        }
-      }
-    }
-
-    if (!raw) throw lastErr ?? new Error("The model returned nothing");
+    const { first, chunks } = await streamGemini(
+      {
+        contents: finalPrompt,
+        config: {
+          responseMimeType: "application/json",
+          responseSchema,
+          temperature: 0.3,
+        },
+      },
+      req.signal,
+    );
+    let raw = first.text!;
+    for await (const chunk of chunks) raw += chunk.text ?? "";
 
     const diagramResult = JSON.parse(raw) as {
       title?: string;
@@ -232,8 +194,9 @@ Do not include markdown.`;
       .returning({ id: aiRequests.id });
     return NextResponse.json({ diagramResult, requestId });
   } catch (err) {
+    if (req.signal.aborted) return fail("failed", 499); // cancelled
     console.error("AI generate failed:", err);
     await refund();
-    return isTransient(err) ? fail("busy", 503) : fail("failed", 502);
+    return isBusy(err) ? fail("busy", 503) : fail("failed", 502);
   }
 }

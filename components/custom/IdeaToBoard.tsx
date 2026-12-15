@@ -22,6 +22,9 @@ import { setPendingDraft } from "@/lib/pendingDraft";
 /** One request for the diagram, one for the doc. */
 const REQUESTS_NEEDED = 2;
 
+const DRAWING = "Drawing the diagram…";
+const SLOW_AFTER_MS = 15_000;
+
 /** Errors whose message is written for the person. */
 class ShownError extends Error {}
 
@@ -55,6 +58,22 @@ export function IdeaToBoard({ left }: { left: number }) {
   // Leaving the page stops the work, so it can't pull the person back later.
   React.useEffect(() => () => work.current?.abort(), []);
 
+  // Say so when it takes long, or it looks stuck.
+  const [slow, setSlow] = React.useState(false);
+  React.useEffect(() => {
+    if (step !== DRAWING) return;
+    const timer = setTimeout(() => setSlow(true), SLOW_AFTER_MS);
+    return () => {
+      clearTimeout(timer);
+      setSlow(false);
+    };
+  }, [step]);
+
+  function cancel() {
+    work.current?.abort();
+    setStep(null);
+  }
+
   const enough = left >= REQUESTS_NEEDED;
 
   async function create() {
@@ -66,7 +85,7 @@ export function IdeaToBoard({ left }: { left: number }) {
     setError(null);
 
     try {
-      setStep("Drawing the diagram…");
+      setStep(DRAWING);
       const { diagramResult, requestId } = await post<{
         diagramResult: DiagramResult;
         requestId: number;
@@ -153,8 +172,18 @@ export function IdeaToBoard({ left }: { left: number }) {
           {step ? <Loader2 className="animate-spin" /> : <ArrowUp />}
           {error ? "Try again" : "Create board"}
         </Button>
+        {step === DRAWING && (
+          <Button
+            type="button"
+            variant="outline"
+            className="max-md:h-11"
+            onClick={cancel}
+          >
+            Cancel
+          </Button>
+        )}
         <p role="status" className="text-sm text-muted-foreground">
-          {step ??
+          {(slow ? "Still drawing. It can take up to a minute." : step) ??
             (enough
               ? `Uses ${REQUESTS_NEEDED} of your ${left} AI requests left today.`
               : `You need ${REQUESTS_NEEDED} AI requests for this and have ${left} left today. You get more tomorrow.`)}

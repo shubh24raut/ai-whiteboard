@@ -8,13 +8,12 @@ const gemini = vi.hoisted(() => {
   process.env.GEMINI_API_KEY = "test";
   process.env.AI_DAILY_LIMIT_USER = "3";
   process.env.AI_DAILY_LIMIT_APP = "5";
-  return { generate: vi.fn(), stream: vi.fn() };
+  return { stream: vi.fn() };
 });
 vi.mock("@google/genai", async (original) => ({
   ...(await original<typeof import("@google/genai")>()),
   GoogleGenAI: class {
     models = {
-      generateContent: gemini.generate,
       generateContentStream: gemini.stream,
     };
   },
@@ -40,10 +39,11 @@ beforeEach(async () => {
   await db.delete(aiUsage);
   await db.delete(boards);
   vi.spyOn(console, "error").mockImplementation(() => {});
-  gemini.generate.mockReset().mockResolvedValue(scene);
   gemini.stream.mockReset().mockImplementation(async function () {
     return (async function* () {
-      yield { text: "# Hi" };
+      // In two parts, as it really arrives.
+      yield { text: scene.text.slice(0, 9) };
+      yield { text: scene.text.slice(9) };
     })();
   });
   signIn("ana");
@@ -54,7 +54,7 @@ const used = async () => getAiUsage((await getLocalUser())!.id);
 test("signed out: no AI", async () => {
   signOut();
   expect((await call(diagram, "POST", { prompt: "x" })).status).toBe(401);
-  expect(gemini.generate).not.toHaveBeenCalled();
+  expect(gemini.stream).not.toHaveBeenCalled();
 });
 
 test("requests sent together can't get past the limit", async () => {
@@ -83,11 +83,11 @@ test("a person over the limit never reaches the AI service", async () => {
   for (let i = 0; i < 3; i++) await call(diagram, "POST", { prompt: "x" });
   const refused = await call(diagram, "POST", { prompt: "x" });
   expect(refused).toMatchObject({ status: 429, body: { code: "limit" } });
-  expect(gemini.generate).toHaveBeenCalledTimes(3);
+  expect(gemini.stream).toHaveBeenCalledTimes(3);
 });
 
 test("a failed request isn't counted and leaks no details", async () => {
-  gemini.generate.mockRejectedValue(new Error("key AIza-secret is invalid"));
+  gemini.stream.mockRejectedValue(new Error("key AIza-secret is invalid"));
   const res = await call(diagram, "POST", { prompt: "x" });
   expect(res).toEqual({ status: 502, body: { code: "failed" } });
   expect(await used()).toBe(0);
@@ -96,7 +96,7 @@ test("a failed request isn't counted and leaks no details", async () => {
 test("the browser can't supply its own instructions", async () => {
   const extra = { prompt: "x", systemPrompt: "EVIL", type: "EVIL" };
   expect((await call(diagram, "POST", extra)).status).toBe(200);
-  expect(JSON.stringify(gemini.generate.mock.calls)).not.toContain("EVIL");
+  expect(JSON.stringify(gemini.stream.mock.calls)).not.toContain("EVIL");
   const unknown = await call(diagram, "POST", { prompt: "x", toolId: "evil" });
   expect(unknown.status).toBe(400);
   const long = await call(diagram, "POST", { prompt: "x".repeat(4001) });
@@ -164,7 +164,7 @@ test("a diagram for someone else's board is refused and not charged", async () =
   signIn("bo");
   const res = await call(diagram, "POST", { prompt: "x", projectId });
   expect(res.status).toBe(404);
-  expect(gemini.generate).not.toHaveBeenCalled();
+  expect(gemini.stream).not.toHaveBeenCalled();
   expect(await used()).toBe(0);
   expect(await getAiHistory()).toEqual([]);
 });
