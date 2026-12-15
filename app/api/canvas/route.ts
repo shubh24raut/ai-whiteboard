@@ -1,6 +1,6 @@
 import { canvasData, db } from "@/db";
 import { guardBoard } from "@/lib/guardBoard";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { NextRequest, NextResponse } from "next/server";
 
 export async function POST(req: NextRequest) {
@@ -10,6 +10,8 @@ export async function POST(req: NextRequest) {
     appState?: unknown;
     files?: unknown;
     thumbnail?: unknown;
+    version?: unknown;
+    savedBy?: unknown;
   };
   try {
     body = await req.json();
@@ -43,33 +45,63 @@ export async function POST(req: NextRequest) {
       ? body.thumbnail
       : null;
 
-  // One row per board: insert, or update the existing scene.
-  const [canvas] = await db
-    .insert(canvasData)
-    .values({
-      projectId,
-      elements,
-      appState,
-      files,
-      thumbnail,
-      updatedAt: new Date(),
-    })
-    .onConflictDoUpdate({
-      target: canvasData.projectId,
-      set: { elements, appState, files, thumbnail, updatedAt: new Date() },
-    })
-    .returning();
+  if (!Number.isInteger(body.version) || typeof body.savedBy !== "string") {
+    return NextResponse.json(
+      { message: "Reload the page to keep saving" },
+      { status: 400 },
+    );
+  }
+  const version = body.version as number;
+  const values = {
+    elements,
+    appState,
+    files,
+    thumbnail,
+    savedBy: body.savedBy,
+    updatedAt: new Date(),
+  };
 
-  return NextResponse.json(
-    { message: "Canvas saved", canvas },
-    { status: 200 },
-  );
+  // Write only if the stored version is the one this tab last saw.
+  const saved =
+    version === 0
+      ? await db
+          .insert(canvasData)
+          .values({ projectId, ...values })
+          .onConflictDoNothing({ target: canvasData.projectId })
+          .returning({ version: canvasData.version })
+      : await db
+          .update(canvasData)
+          .set({ ...values, version: version + 1 })
+          .where(
+            and(
+              eq(canvasData.projectId, projectId),
+              eq(canvasData.version, version),
+            ),
+          )
+          .returning({ version: canvasData.version });
+
+  if (saved.length === 0) {
+    const [current] = await db
+      .select({ version: canvasData.version, savedBy: canvasData.savedBy })
+      .from(canvasData)
+      .where(eq(canvasData.projectId, projectId));
+    return NextResponse.json(
+      { message: "This whiteboard was changed somewhere else", current },
+      { status: 409 },
+    );
+  }
+
+  return NextResponse.json({ version: saved[0].version });
 }
 
+/**
+ * What the editor opens. View-only pages read through lib/getBoardContent.ts,
+ * which leaves out unreviewed AI text and deleted shapes.
+ */
 export async function GET(req: NextRequest) {
   const guard = await guardBoard(
     req.nextUrl.searchParams.get("projectId"),
-    "view",
+    "edit",
   );
   if (guard.error) return guard.error;
   const { projectId } = guard;
@@ -79,11 +111,10 @@ export async function GET(req: NextRequest) {
     .from(canvasData)
     .where(eq(canvasData.projectId, projectId));
 
-  // No scene saved yet → return an empty scene, not a 404.
-  return NextResponse.json(
-    {
-      canvas: canvas ?? { projectId, elements: [], appState: {}, files: {} },
-    },
-    { status: 200 },
-  );
+  // Nothing saved yet → an empty scene at version 0, not a 404.
+  return NextResponse.json({
+    elements: canvas?.elements ?? [],
+    files: canvas?.files ?? {},
+    version: canvas?.version ?? 0,
+  });
 }

@@ -57,11 +57,19 @@ export function BoardCard({ board }: { board: BoardListItem }) {
             {board.name}
           </span>
           <span className="text-xs text-muted-foreground">
-            Created{" "}
-            {formatDistanceToNow(new Date(board.createdAt), {
-              addSuffix: true,
-            })}
-            {" · "}by you
+            {board.role === "owner" ? (
+              <>
+                Created{" "}
+                {formatDistanceToNow(new Date(board.createdAt), {
+                  addSuffix: true,
+                })}
+              </>
+            ) : (
+              <>
+                Shared by {board.ownerName ?? "someone"},{" "}
+                {board.role === "editor" ? "can edit" : "view only"}
+              </>
+            )}
           </span>
         </div>
       </Link>

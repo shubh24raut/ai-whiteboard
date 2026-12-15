@@ -14,8 +14,16 @@
   --color-primary-darker: oklch(0.55 0.2 275);
   --color-primary-darkest: oklch(0.48 0.2 275);
   --color-primary-hover: oklch(0.58 0.2 275);
-  --color-primary-light: color-mix(in oklab, oklch(0.62 0.19 275) 16%, transparent);
-  --color-primary-light-darker: color-mix(in oklab, oklch(0.62 0.19 275) 26%, transparent);
+  --color-primary-light: color-mix(
+    in oklab,
+    oklch(0.62 0.19 275) 16%,
+    transparent
+  );
+  --color-primary-light-darker: color-mix(
+    in oklab,
+    oklch(0.62 0.19 275) 26%,
+    transparent
+  );
   --color-on-primary-container: oklch(0.62 0.19 275);
   --color-brand-hover: oklch(0.58 0.2 275);
   --color-brand-active: oklch(0.52 0.2 275);
@@ -70,57 +78,61 @@
  * -------------------------------------------------------------------------- */
 
 :is(
-  .excalidraw [data-testid="toolbar-lock"],
-  .excalidraw [data-testid="toolbar-hand"],
-  .excalidraw [data-testid="toolbar-selection"],
-  .excalidraw [data-testid="toolbar-rectangle"],
-  .excalidraw [data-testid="toolbar-diamond"],
-  .excalidraw [data-testid="toolbar-ellipse"],
-  .excalidraw [data-testid="toolbar-arrow"],
-  .excalidraw [data-testid="toolbar-line"],
-  .excalidraw [data-testid="toolbar-freedraw"],
-  .excalidraw [data-testid="toolbar-text"],
-  .excalidraw [data-testid="toolbar-image"],
-  .excalidraw [data-testid="toolbar-eraser"],
-  .excalidraw [data-testid="toolbar-frame"]
-) .ToolIcon__icon {
+    .excalidraw [data-testid="toolbar-lock"],
+    .excalidraw [data-testid="toolbar-hand"],
+    .excalidraw [data-testid="toolbar-selection"],
+    .excalidraw [data-testid="toolbar-rectangle"],
+    .excalidraw [data-testid="toolbar-diamond"],
+    .excalidraw [data-testid="toolbar-ellipse"],
+    .excalidraw [data-testid="toolbar-arrow"],
+    .excalidraw [data-testid="toolbar-line"],
+    .excalidraw [data-testid="toolbar-freedraw"],
+    .excalidraw [data-testid="toolbar-text"],
+    .excalidraw [data-testid="toolbar-image"],
+    .excalidraw [data-testid="toolbar-eraser"],
+    .excalidraw [data-testid="toolbar-frame"]
+  )
+  .ToolIcon__icon {
   display: grid;
   place-items: center;
 }
 
 :is(
-  .excalidraw [data-testid="toolbar-lock"],
-  .excalidraw [data-testid="toolbar-hand"],
-  .excalidraw [data-testid="toolbar-selection"],
-  .excalidraw [data-testid="toolbar-rectangle"],
-  .excalidraw [data-testid="toolbar-diamond"],
-  .excalidraw [data-testid="toolbar-ellipse"],
-  .excalidraw [data-testid="toolbar-arrow"],
-  .excalidraw [data-testid="toolbar-line"],
-  .excalidraw [data-testid="toolbar-freedraw"],
-  .excalidraw [data-testid="toolbar-text"],
-  .excalidraw [data-testid="toolbar-image"],
-  .excalidraw [data-testid="toolbar-eraser"],
-  .excalidraw [data-testid="toolbar-frame"]
-) .ToolIcon__icon svg {
+    .excalidraw [data-testid="toolbar-lock"],
+    .excalidraw [data-testid="toolbar-hand"],
+    .excalidraw [data-testid="toolbar-selection"],
+    .excalidraw [data-testid="toolbar-rectangle"],
+    .excalidraw [data-testid="toolbar-diamond"],
+    .excalidraw [data-testid="toolbar-ellipse"],
+    .excalidraw [data-testid="toolbar-arrow"],
+    .excalidraw [data-testid="toolbar-line"],
+    .excalidraw [data-testid="toolbar-freedraw"],
+    .excalidraw [data-testid="toolbar-text"],
+    .excalidraw [data-testid="toolbar-image"],
+    .excalidraw [data-testid="toolbar-eraser"],
+    .excalidraw [data-testid="toolbar-frame"]
+  )
+  .ToolIcon__icon
+  svg {
   display: none !important;
 }
 
 :is(
-  .excalidraw [data-testid="toolbar-lock"],
-  .excalidraw [data-testid="toolbar-hand"],
-  .excalidraw [data-testid="toolbar-selection"],
-  .excalidraw [data-testid="toolbar-rectangle"],
-  .excalidraw [data-testid="toolbar-diamond"],
-  .excalidraw [data-testid="toolbar-ellipse"],
-  .excalidraw [data-testid="toolbar-arrow"],
-  .excalidraw [data-testid="toolbar-line"],
-  .excalidraw [data-testid="toolbar-freedraw"],
-  .excalidraw [data-testid="toolbar-text"],
-  .excalidraw [data-testid="toolbar-image"],
-  .excalidraw [data-testid="toolbar-eraser"],
-  .excalidraw [data-testid="toolbar-frame"]
-) .ToolIcon__icon::before {
+    .excalidraw [data-testid="toolbar-lock"],
+    .excalidraw [data-testid="toolbar-hand"],
+    .excalidraw [data-testid="toolbar-selection"],
+    .excalidraw [data-testid="toolbar-rectangle"],
+    .excalidraw [data-testid="toolbar-diamond"],
+    .excalidraw [data-testid="toolbar-ellipse"],
+    .excalidraw [data-testid="toolbar-arrow"],
+    .excalidraw [data-testid="toolbar-line"],
+    .excalidraw [data-testid="toolbar-freedraw"],
+    .excalidraw [data-testid="toolbar-text"],
+    .excalidraw [data-testid="toolbar-image"],
+    .excalidraw [data-testid="toolbar-eraser"],
+    .excalidraw [data-testid="toolbar-frame"]
+  )
+  .ToolIcon__icon::before {
   content: "";
   width: 18px;
   height: 18px;

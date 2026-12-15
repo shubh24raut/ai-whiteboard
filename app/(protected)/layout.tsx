@@ -1,12 +1,12 @@
 import React from "react";
 import { auth } from "@clerk/nextjs/server";
-import { redirect } from "next/navigation";
 
 async function ProtectedLayout({ children }: { children: React.ReactNode }) {
-  const { userId } = await auth();
+  const { userId, redirectToSignIn } = await auth();
 
   if (!userId) {
-    redirect("/sign-in");
+    // Comes back to this page afterwards, so invite links work for new people.
+    return redirectToSignIn();
   }
 
   return <>{children}</>;

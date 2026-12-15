@@ -1,11 +1,11 @@
 import "server-only";
 import { cache } from "react";
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 
-import { boards, db, type Board } from "@/db";
+import { boardMembers, boards, db, type Board } from "@/db";
 import { getLocalUser } from "@/lib/getLocalUser";
 
-export type BoardRole = "owner";
+export type BoardRole = "owner" | "editor" | "viewer";
 
 export type BoardAccess = {
   board: Board;
@@ -23,12 +23,34 @@ export const getBoardAccess = cache(
     const user = await getLocalUser();
     if (!user) return null;
 
-    const [board] = await db
-      .select()
+    const [found] = await db
+      .select({ board: boards, memberRole: boardMembers.role })
       .from(boards)
-      .where(and(eq(boards.projectId, projectId), eq(boards.userId, user.id)));
-    if (!board) return null;
+      .leftJoin(
+        boardMembers,
+        and(
+          eq(boardMembers.projectId, boards.projectId),
+          eq(boardMembers.email, user.email.toLowerCase()),
+        ),
+      )
+      .where(eq(boards.projectId, projectId));
+    if (!found) return null;
 
-    return { board, role: "owner", canEdit: !board.archivedAt };
+    const { board, memberRole } = found;
+    if (board.userId === user.id) {
+      return { board, role: "owner", canEdit: !board.archivedAt };
+    }
+    // Archiving pauses sharing.
+    if (!memberRole || board.archivedAt) return null;
+    return { board, role: memberRole, canEdit: memberRole === "editor" };
   },
 );
+
+/** The board behind a public link, if the link is on. Needs no sign-in. */
+export const getPublicBoard = cache(async (token: string) => {
+  const [board] = await db
+    .select({ name: boards.name, projectId: boards.projectId })
+    .from(boards)
+    .where(and(eq(boards.shareToken, token), isNull(boards.archivedAt)));
+  return board ?? null;
+});

@@ -5,14 +5,14 @@ import "@excalidraw/excalidraw/index.css";
 import "./whiteboard-theme.css";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTheme } from "next-themes";
-import axios from "axios";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 
 import { AiButton } from "@/components/custom/AiButton";
 import { AiSidebar } from "@/components/custom/AiSidebar";
 import { useBoardCanvas } from "@/components/custom/BoardCanvasProvider";
+import { ConflictBanner } from "@/components/custom/ConflictBanner";
 import { LoadError } from "@/components/custom/LoadError";
-import { getCanvasSaver, type CanvasScene } from "@/lib/canvasStore";
+import { getCanvasStore, type CanvasScene } from "@/lib/canvasStore";
 
 // Excalidraw accesses `window` on import, so it can't be server-rendered.
 const Excalidraw = dynamic(
@@ -36,7 +36,8 @@ type GetSceneVersion = typeof import("@excalidraw/excalidraw").getSceneVersion;
 function Whiteboard({ projectId }: { projectId: string }) {
   const { resolvedTheme } = useTheme();
   const { attachSaver } = useBoardCanvas();
-  const [saver] = useState(() => getCanvasSaver(projectId));
+  const [store] = useState(() => getCanvasStore(projectId));
+  const { saver } = store;
   const [aiOpen, setAiOpen] = useState(false);
   const [excalidrawApi, setExcalidrawApi] =
     useState<ExcalidrawImperativeAPI | null>(null);
@@ -57,12 +58,7 @@ function Whiteboard({ projectId }: { projectId: string }) {
 
     (async () => {
       const { getSceneVersion } = await import("@excalidraw/excalidraw");
-      // A save from a moment ago may still be on its way.
-      await saver.flush();
-      const unsaved = saver.pending;
-      const stored =
-        unsaved ??
-        (await axios.get("/api/canvas", { params: { projectId } })).data.canvas;
+      const stored = await store.load();
       if (cancelled) return;
 
       const elements = (stored.elements ?? []) as CanvasScene["elements"];
@@ -83,7 +79,7 @@ function Whiteboard({ projectId }: { projectId: string }) {
       attachSaver(null);
       void saver.flush(); // don't wait for the pause when leaving the view
     };
-  }, [projectId, saver, attachSaver, attempt]);
+  }, [store, saver, attachSaver, attempt]);
 
   const handleCanvasChange = useCallback(
     (
@@ -101,41 +97,40 @@ function Whiteboard({ projectId }: { projectId: string }) {
     [saver],
   );
 
-  if (loadFailed) {
-    return (
-      <LoadError
-        what="whiteboard"
-        onRetry={() => {
-          setLoadFailed(false);
-          setAttempt((n) => n + 1);
-        }}
-      />
-    );
+  function reload() {
+    setScene(null);
+    setLoadFailed(false);
+    setAttempt((n) => n + 1);
   }
+
+  if (loadFailed) return <LoadError what="whiteboard" onRetry={reload} />;
   if (!scene) return <CanvasLoading />;
 
   return (
-    <div className="relative h-full w-full">
-      <Excalidraw
-        excalidrawAPI={setExcalidrawApi}
-        initialData={{ ...scene, scrollToContent: true }}
-        theme={resolvedTheme === "dark" ? "dark" : "light"}
-        onChange={handleCanvasChange}
-      />
-
-      {/* floating AI trigger — sits just left of Excalidraw's "?" help button */}
-      {!aiOpen && (
-        <AiButton
-          onClick={() => setAiOpen(true)}
-          className="absolute bottom-4 right-14 z-20"
+    <div className="flex h-full w-full flex-col">
+      <ConflictBanner what="whiteboard" saver={saver} onReload={reload} />
+      <div className="relative min-h-0 flex-1">
+        <Excalidraw
+          excalidrawAPI={setExcalidrawApi}
+          initialData={{ ...scene, scrollToContent: true }}
+          theme={resolvedTheme === "dark" ? "dark" : "light"}
+          onChange={handleCanvasChange}
         />
-      )}
 
-      <AiSidebar
-        open={aiOpen}
-        onClose={() => setAiOpen(false)}
-        excalidrawApi={excalidrawApi}
-      />
+        {/* floating AI trigger — sits just left of Excalidraw's "?" help button */}
+        {!aiOpen && (
+          <AiButton
+            onClick={() => setAiOpen(true)}
+            className="absolute bottom-4 right-14 z-20"
+          />
+        )}
+
+        <AiSidebar
+          open={aiOpen}
+          onClose={() => setAiOpen(false)}
+          excalidrawApi={excalidrawApi}
+        />
+      </div>
     </div>
   );
 }

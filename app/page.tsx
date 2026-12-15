@@ -108,7 +108,10 @@ export default async function Home() {
         </Link>
 
         <nav className="hidden items-center gap-8 text-sm text-muted-foreground sm:flex">
-          <a href="#features" className="transition-colors hover:text-foreground">
+          <a
+            href="#features"
+            className="transition-colors hover:text-foreground"
+          >
             Features
           </a>
           <a href="#how" className="transition-colors hover:text-foreground">
@@ -136,10 +139,7 @@ export default async function Home() {
               >
                 Sign in
               </Link>
-              <Link
-                href="/sign-up"
-                className={buttonVariants({ size: "sm" })}
-              >
+              <Link href="/sign-up" className={buttonVariants({ size: "sm" })}>
                 Get started
               </Link>
             </>
@@ -165,16 +165,13 @@ export default async function Home() {
         </h1>
 
         <p className="mt-6 text-pretty text-lg text-muted-foreground">
-          Sketch an idea, then hand it to an agent. Inkline turns rough
-          strokes and plain language into clean diagrams, flows, and specs — on
-          one infinite canvas.
+          Sketch an idea, then hand it to an agent. Inkline turns rough strokes
+          and plain language into clean diagrams, flows, and specs — on one
+          infinite canvas.
         </p>
 
         <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-          <Link
-            href="/dashboard"
-            className={buttonVariants({ size: "lg" })}
-          >
+          <Link href="/dashboard" className={buttonVariants({ size: "lg" })}>
             Open the whiteboard
             <ArrowRight className="size-4" />
           </Link>
@@ -204,11 +201,15 @@ export default async function Home() {
           </div>
           <CardContent className="relative grid min-h-76 gap-4 p-6 sm:grid-cols-3">
             <div className="rounded-xl border border-border bg-background/80 p-4 shadow-sm">
-              <p className="text-xs font-medium text-muted-foreground">Sticky</p>
+              <p className="text-xs font-medium text-muted-foreground">
+                Sticky
+              </p>
               <p className="mt-1 text-sm">Users drop off at email verify</p>
             </div>
             <div className="rounded-xl border border-border bg-background/80 p-4 shadow-sm">
-              <p className="text-xs font-medium text-muted-foreground">Sticky</p>
+              <p className="text-xs font-medium text-muted-foreground">
+                Sticky
+              </p>
               <p className="mt-1 text-sm">Idea: magic-link fallback</p>
             </div>
             <div className="rounded-xl border border-dashed border-indigo-400/60 bg-indigo-500/5 p-4">
@@ -246,8 +247,8 @@ export default async function Home() {
             Built for thinking out loud
           </h2>
           <p className="mt-3 text-muted-foreground">
-            Every feature is designed to keep you in flow while agents handle the
-            busywork.
+            Every feature is designed to keep you in flow while agents handle
+            the busywork.
           </p>
         </div>
 

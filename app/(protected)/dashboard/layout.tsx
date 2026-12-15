@@ -7,11 +7,15 @@ import {
   SidebarProvider,
   SidebarTrigger,
 } from "@/components/ui/sidebar";
+import { getSharedBoards } from "@/lib/getSharedBoards";
 import { getUserBoards } from "@/lib/getUserBoards";
 import { UserButton } from "@clerk/nextjs";
 
 async function DashboardLayout({ children }: { children: React.ReactNode }) {
-  const boards = await getUserBoards();
+  const [boards, shared] = await Promise.all([
+    getUserBoards(),
+    getSharedBoards(),
+  ]);
   const archived = boards.filter((b) => b.archivedAt).length;
 
   return (
@@ -19,6 +23,7 @@ async function DashboardLayout({ children }: { children: React.ReactNode }) {
       <AppSidebar
         counts={{
           "/dashboard": boards.length - archived,
+          "/dashboard/shared": shared.length,
           "/dashboard/archived": archived,
         }}
       />

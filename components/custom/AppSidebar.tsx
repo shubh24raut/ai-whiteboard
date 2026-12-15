@@ -44,7 +44,6 @@ const myBoards: NavItem[] = [
     title: "Shared",
     url: "/dashboard/shared",
     icon: Users,
-    inDevelopment: true,
   },
   {
     title: "Archived",

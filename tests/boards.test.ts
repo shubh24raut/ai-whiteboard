@@ -5,6 +5,7 @@ import { DELETE, PATCH, POST } from "@/app/api/boards/route";
 import { GET as readCanvas, POST as saveCanvas } from "@/app/api/canvas/route";
 import { GET as readDoc, POST as saveDoc } from "@/app/api/doc/route";
 import { boards, db, users } from "@/db";
+import { getBoardAccess } from "@/lib/getBoardAccess";
 import { getUserBoards } from "@/lib/getUserBoards";
 import { call, signIn, signOut } from "./helpers";
 
@@ -49,9 +50,11 @@ test("an archived board can be read but not changed, until restored", async () =
   await call(PATCH, "PATCH", { projectId, archived: true });
   expect((await getUserBoards())[0].archivedAt).toBeInstanceOf(Date);
 
-  const canvas = { projectId, elements: [] };
-  expect((await call(readDoc, "GET", { projectId })).body.title).toBe("T");
-  expect((await call(readCanvas, "GET", { projectId })).status).toBe(200);
+  const canvas = { projectId, elements: [], version: 0, savedBy: "tab" };
+  expect(await getBoardAccess(projectId)).toMatchObject({
+    role: "owner",
+    canEdit: false,
+  });
   expect((await call(saveCanvas, "POST", canvas)).status).toBe(403);
   const refused = await call(saveDoc, "POST", { ...doc, version: 1 });
   expect(refused.status).toBe(403);

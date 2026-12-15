@@ -7,11 +7,11 @@ import "./doc-content.css";
 import { AiButton } from "@/components/custom/AiButton";
 import { AiDraftContext } from "@/components/custom/AiDraft";
 import { useBoardCanvas } from "@/components/custom/BoardCanvasProvider";
+import { ConflictBanner } from "@/components/custom/ConflictBanner";
 import { DocAiPanel, type DocAiRequest } from "@/components/custom/DocAiPanel";
 import { DocLoading } from "@/components/custom/DocLoading";
 import { DocToolbar } from "@/components/custom/DocToolbar";
 import { LoadError } from "@/components/custom/LoadError";
-import { Button } from "@/components/ui/button";
 import {
   discardDraft,
   insertDraft,
@@ -19,7 +19,7 @@ import {
   keepDraft,
   updateDraft,
 } from "@/lib/aiDraft";
-import { getCanvasSaver } from "@/lib/canvasStore";
+import { getCanvasStore } from "@/lib/canvasStore";
 import {
   DOC_AI_ERROR_TEXT,
   DocAiError,
@@ -94,7 +94,7 @@ function LoadedEditor({
   doc: LoadedDoc;
   onReload: () => void;
 }) {
-  const { attachSaver, status } = useBoardCanvas();
+  const { attachSaver } = useBoardCanvas();
   const [title, setTitle] = React.useState(doc.title);
   const titleRef = React.useRef(doc.title);
   const hasCursor = React.useRef(false);
@@ -215,7 +215,7 @@ function LoadedEditor({
     let errorCode: DocAiErrorCode | null = null;
     try {
       // AI reads the stored drawing, so store the latest strokes first.
-      if (request.useDrawing) await getCanvasSaver(projectId).flush();
+      if (request.useDrawing) await getCanvasStore(projectId).saver.flush();
       await streamDoc(
         { projectId, ...request },
         (text) => {
@@ -288,39 +288,12 @@ function LoadedEditor({
     <div className="flex h-full flex-col">
       <DocToolbar editor={editor} />
 
-      {status === "conflict" && (
-        <div
-          role="alert"
-          className="flex shrink-0 flex-wrap items-center justify-center gap-x-4 gap-y-2 border-b bg-muted px-4 py-2 text-sm"
-        >
-          <span>
-            This doc was changed somewhere else, such as another tab. Which copy
-            do you want?
-          </span>
-          <span className="flex gap-2">
-            <Button
-              size="sm"
-              variant="outline"
-              className="max-md:h-11"
-              disabled={!!writingId}
-              onClick={() => {
-                store.saver.discard();
-                onReload();
-              }}
-            >
-              Load the other copy
-            </Button>
-            <Button
-              size="sm"
-              variant="outline"
-              className="max-md:h-11"
-              onClick={() => void store.keepMine()}
-            >
-              Keep this copy
-            </Button>
-          </span>
-        </div>
-      )}
+      <ConflictBanner
+        what="doc"
+        saver={store.saver}
+        busy={!!writingId}
+        onReload={onReload}
+      />
 
       {/* The AI button and panel float over the text, never over the toolbar. */}
       <div className="relative flex min-h-0 flex-1 flex-col">

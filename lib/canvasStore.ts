@@ -1,7 +1,5 @@
-import axios from "axios";
-
 import { toast } from "@/components/ui/toast";
-import { AutoSaver, SaveRefusedError } from "@/lib/autoSaver";
+import { VersionedSaver } from "@/lib/versionedSaver";
 
 // Excalidraw's own types don't survive the JSON round trip, so these stay loose.
 export type CanvasScene = {
@@ -14,26 +12,52 @@ export type CanvasScene = {
 };
 
 const SAVE_DELAY_MS = 5000;
-const savers = new Map<string, AutoSaver<CanvasScene>>();
+const LOAD_TIMEOUT_MS = 60_000;
 
-/** One autosaver per board for the life of the tab. */
-export function getCanvasSaver(projectId: string) {
-  let saver = savers.get(projectId);
-  if (!saver) {
-    saver = new AutoSaver(
-      (scene) => sendCanvas(projectId, scene),
-      SAVE_DELAY_MS,
-    );
-    // Never keep per-person state in the server's memory during SSR.
-    if (typeof window !== "undefined") savers.set(projectId, saver);
+/** Loads and saves one board's drawing. Kept for the life of the tab. */
+export class CanvasStore {
+  readonly saver: VersionedSaver<CanvasScene>;
+
+  constructor(private projectId: string) {
+    this.saver = new VersionedSaver({
+      url: "/api/canvas",
+      what: "whiteboard",
+      delayMs: SAVE_DELAY_MS,
+      toBody: async (scene) => ({ ...(await toStored(scene)), projectId }),
+      onSaved: () => toast.add({ type: "success", title: "Canvas saved" }),
+    });
   }
-  return saver;
+
+  async load(): Promise<Pick<CanvasScene, "elements" | "files">> {
+    // A save from a moment ago may still be on its way.
+    await this.saver.flush();
+    if (this.saver.pending) return this.saver.pending;
+
+    const res = await fetch(
+      `/api/canvas?projectId=${encodeURIComponent(this.projectId)}`,
+      { cache: "no-store", signal: AbortSignal.timeout(LOAD_TIMEOUT_MS) },
+    );
+    if (!res.ok) throw new Error(`Loading the canvas failed (${res.status})`);
+    const { version, ...scene } = await res.json();
+    this.saver.version = version;
+    return scene;
+  }
 }
 
-async function sendCanvas(
-  projectId: string,
-  { elements, appState, files }: CanvasScene,
-) {
+const stores = new Map<string, CanvasStore>();
+
+export function getCanvasStore(projectId: string) {
+  let store = stores.get(projectId);
+  if (!store) {
+    store = new CanvasStore(projectId);
+    // Never keep per-person state in the server's memory during SSR.
+    if (typeof window !== "undefined") stores.set(projectId, store);
+  }
+  return store;
+}
+
+/** What gets stored: the scene without per-person state, and a preview. */
+async function toStored({ elements, appState, files }: CanvasScene) {
   // Reduce appState to persistable keys (drops the collaborators Map,
   // cursor/scroll/selection state, etc.).
   const excalidraw = await import("@excalidraw/excalidraw");
@@ -65,23 +89,10 @@ async function sendCanvas(
     }
   }
 
-  try {
-    await axios.post("/api/canvas", {
-      projectId,
-      elements: scene.elements,
-      appState: scene.appState,
-      files: scene.files,
-      thumbnail,
-    });
-  } catch (err) {
-    const res = axios.isAxiosError(err) ? err.response : undefined;
-    if (res && [400, 401, 403, 404].includes(res.status)) {
-      throw new SaveRefusedError(
-        res.data?.message ?? "This drawing can't be saved",
-      );
-    }
-    throw err;
-  }
-
-  toast.add({ type: "success", title: "Canvas saved" });
+  return {
+    elements: scene.elements,
+    appState: scene.appState,
+    files: scene.files,
+    thumbnail,
+  };
 }

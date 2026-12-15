@@ -14,10 +14,14 @@ function hasText(node: DocNode): boolean {
   return Array.isArray(node?.content) && node.content.some(hasText);
 }
 
+/**
+ * What the editor opens. View-only pages read through lib/getBoardContent.ts,
+ * which leaves out unreviewed AI text and deleted shapes.
+ */
 export async function GET(req: NextRequest) {
   const guard = await guardBoard(
     req.nextUrl.searchParams.get("projectId"),
-    "view",
+    "edit",
   );
   if (guard.error) return guard.error;
   const { projectId } = guard;

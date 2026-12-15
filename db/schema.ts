@@ -1,6 +1,7 @@
 import {
   boolean,
   date,
+  index,
   integer,
   jsonb,
   pgTable,
@@ -30,8 +31,28 @@ export const boards = pgTable("boards", {
   name: text("name").notNull(),
   // Set while archived: view-only, and visible to the owner alone.
   archivedAt: timestamp("archived_at"),
+  // Secret part of the public view-only link (/s/…); null while it's off.
+  shareToken: text("share_token").unique(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
+
+/** People a board is shared with, by email: they may not have an account yet. */
+export const boardMembers = pgTable(
+  "board_members",
+  {
+    projectId: varchar("project_id")
+      .notNull()
+      .references(() => boards.projectId, { onDelete: "cascade" }),
+    /** Lower case. Matched against the email Clerk has verified. */
+    email: text("email").notNull(),
+    role: text("role", { enum: ["viewer", "editor"] }).notNull(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.projectId, table.email] }),
+    index("board_members_email_idx").on(table.email),
+  ],
+);
 
 export const canvasData = pgTable("canvas_data", {
   id: serial("id").primaryKey(),
@@ -45,6 +66,9 @@ export const canvasData = pgTable("canvas_data", {
   files: jsonb("files").$type<Record<string, unknown>>().default({}),
   // base64 PNG/JPEG data-URI preview of the canvas; null when the board is empty
   thumbnail: text("thumbnail"),
+  // Same meaning as in doc_data: protects against overwriting a newer drawing.
+  version: integer("version").notNull().default(1),
+  savedBy: varchar("saved_by"),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
 
@@ -81,5 +105,6 @@ export const aiUsage = pgTable(
 export type User = typeof users.$inferSelect;
 export type NewUser = typeof users.$inferInsert;
 export type Board = typeof boards.$inferSelect;
+export type BoardMember = typeof boardMembers.$inferSelect;
 export type CanvasData = typeof canvasData.$inferSelect;
 export type DocData = typeof docData.$inferSelect;

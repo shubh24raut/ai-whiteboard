@@ -3,7 +3,6 @@
 import * as React from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
 import { UserButton } from "@clerk/nextjs";
 import { useTheme } from "next-themes";
 import {
@@ -12,6 +11,7 @@ import {
   Loader2,
   Moon,
   Save,
+  Share2,
   Sun,
   TriangleAlert,
 } from "lucide-react";
@@ -19,17 +19,12 @@ import {
 import { cn } from "@/lib/utils";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
+import { ShareDialog } from "@/components/custom/ShareDialog";
 import { ThemeToggle } from "@/components/custom/ThemeToggle";
+import { ViewSwitch } from "@/components/custom/ViewSwitch";
 import { useBoardCanvas } from "@/components/custom/BoardCanvasProvider";
 import { useIsMobile } from "@/hooks/use-mobile";
 import type { SaveStatus } from "@/lib/autoSaver";
-
-type BoardView = "whiteboard" | "doc";
-
-const VIEWS: { value: BoardView; label: string }[] = [
-  { value: "whiteboard", label: "Whiteboard" },
-  { value: "doc", label: "Doc" },
-];
 
 const STATUS_TEXT: Record<SaveStatus, string> = {
   idle: "",
@@ -43,16 +38,14 @@ const STATUS_TEXT: Record<SaveStatus, string> = {
 export function BoardHeader({
   board,
   viewOnly,
+  canShare,
 }: {
   board: { name: string; projectId: string };
   /** Why there is nothing to save, e.g. "Archived"; null when editable. */
   viewOnly: string | null;
+  canShare: boolean;
 }) {
-  const router = useRouter();
-  const searchParams = useSearchParams();
-  const view: BoardView =
-    searchParams.get("view") === "doc" ? "doc" : "whiteboard";
-
+  const [shareOpen, setShareOpen] = React.useState(false);
   const { save, canSave, status, message } = useBoardCanvas();
   const { resolvedTheme, setTheme } = useTheme();
   const isMobile = useIsMobile();
@@ -72,15 +65,6 @@ export function BoardHeader({
       : status === "saved"
         ? Check
         : Save;
-
-  function setView(next: BoardView) {
-    if (next === view) return;
-    const params = new URLSearchParams(searchParams);
-    if (next === "whiteboard") params.delete("view");
-    else params.set("view", next);
-    const qs = params.toString();
-    router.replace(qs ? `?${qs}` : "?", { scroll: false });
-  }
 
   return (
     <>
@@ -106,24 +90,7 @@ export function BoardHeader({
         </div>
 
         {/* center: view switcher */}
-        <div className="mx-auto flex shrink-0 items-center gap-0.5 rounded-lg border bg-muted/50 p-0.5">
-          {VIEWS.map((v) => (
-            <button
-              key={v.value}
-              type="button"
-              onClick={() => setView(v.value)}
-              aria-pressed={view === v.value}
-              className={cn(
-                "rounded-md px-3 py-1 text-sm font-medium outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50 max-md:h-10 max-md:px-2.5",
-                view === v.value
-                  ? "bg-background text-foreground shadow-sm"
-                  : "text-muted-foreground hover:text-foreground",
-              )}
-            >
-              {v.label}
-            </button>
-          ))}
-        </div>
+        <ViewSwitch />
 
         {/* right: actions */}
         <div className="flex shrink-0 items-center gap-1">
@@ -177,6 +144,25 @@ export function BoardHeader({
                   className={cn("size-5", saving && "animate-spin")}
                 />
               </Button>
+            </>
+          )}
+          {/* on phones Share is in the board's menu on the dashboard */}
+          {canShare && (
+            <>
+              <Button
+                size="sm"
+                variant="outline"
+                className="ml-1 gap-2 max-md:hidden"
+                onClick={() => setShareOpen(true)}
+              >
+                <Share2 className="size-4" />
+                Share
+              </Button>
+              <ShareDialog
+                board={board}
+                open={shareOpen}
+                onOpenChange={setShareOpen}
+              />
             </>
           )}
           <Separator

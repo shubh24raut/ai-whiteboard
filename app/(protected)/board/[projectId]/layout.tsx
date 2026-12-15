@@ -15,13 +15,14 @@ export default async function BoardLayout({
   const access = await getBoardAccess(projectId);
 
   if (!access) notFound();
-  const { board, canEdit } = access;
+  const { board, canEdit, role } = access;
 
   return (
     <BoardCanvasProvider>
       <div className="flex h-svh flex-col">
         <BoardHeader
           board={{ name: board.name, projectId: board.projectId }}
+          canShare={role === "owner" && canEdit}
           viewOnly={
             canEdit ? null : board.archivedAt ? "Archived" : "View only"
           }

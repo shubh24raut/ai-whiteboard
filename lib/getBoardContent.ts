@@ -4,13 +4,22 @@ import { eq } from "drizzle-orm";
 
 import { canvasData, db, docData } from "@/db";
 
-/** The drawing, without the saved editor state, which viewers don't need. */
+/** The drawing as viewers see it, without saved editor state. */
 export async function getCanvasContent(projectId: string) {
   const [canvas] = await db
     .select({ elements: canvasData.elements, files: canvasData.files })
     .from(canvasData)
     .where(eq(canvasData.projectId, projectId));
-  return { elements: canvas?.elements ?? [], files: canvas?.files ?? {} };
+
+  // Excalidraw can keep deleted shapes and their images; don't hand those out.
+  const elements = (
+    (canvas?.elements ?? []) as { isDeleted?: boolean; fileId?: string }[]
+  ).filter((e) => !e.isDeleted);
+  const used = new Set(elements.map((e) => e.fileId));
+  const files = Object.fromEntries(
+    Object.entries(canvas?.files ?? {}).filter(([id]) => used.has(id)),
+  );
+  return { elements, files };
 }
 
 /** The doc. AI drafts nobody has kept yet are only for people who can edit. */

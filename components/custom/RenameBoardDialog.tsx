@@ -3,7 +3,7 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 
-import type { Board } from "@/db";
+import type { BoardListItem } from "@/lib/getUserBoards";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -22,7 +22,7 @@ export function RenameBoardDialog({
   open,
   onOpenChange,
 }: {
-  board: Pick<Board, "name" | "projectId">;
+  board: Pick<BoardListItem, "name" | "projectId">;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
@@ -40,7 +40,7 @@ function RenameForm({
   board,
   onDone,
 }: {
-  board: Pick<Board, "name" | "projectId">;
+  board: Pick<BoardListItem, "name" | "projectId">;
   onDone: () => void;
 }) {
   const router = useRouter();

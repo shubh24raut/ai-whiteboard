@@ -6,13 +6,15 @@ import {
   Archive,
   ArchiveRestore,
   Loader2,
+  LogOut,
   MoreHorizontal,
   Pencil,
+  Share2,
   SquareArrowOutUpRight,
   Trash2,
 } from "lucide-react";
 
-import type { Board } from "@/db";
+import type { BoardListItem } from "@/lib/getUserBoards";
 import { Button } from "@/components/ui/button";
 import {
   AlertDialog,
@@ -33,13 +35,33 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { toast } from "@/components/ui/toast";
 import { RenameBoardDialog } from "@/components/custom/RenameBoardDialog";
+import { ShareDialog } from "@/components/custom/ShareDialog";
 import { updateBoard } from "@/lib/updateBoard";
 
-export function BoardCardMenu({ board }: { board: Board }) {
+export function BoardCardMenu({ board }: { board: BoardListItem }) {
   const router = useRouter();
   const [confirmOpen, setConfirmOpen] = React.useState(false);
   const [isDeleting, setIsDeleting] = React.useState(false);
   const [renameOpen, setRenameOpen] = React.useState(false);
+  const [shareOpen, setShareOpen] = React.useState(false);
+  const isOwner = board.role === "owner";
+
+  async function leave() {
+    const res = await fetch(
+      `/api/share?projectId=${encodeURIComponent(board.projectId)}`,
+      { method: "DELETE" },
+    ).catch(() => null);
+    if (!res?.ok) {
+      toast.add({
+        type: "error",
+        title: "Couldn't leave board",
+        description: "Please try again.",
+      });
+      return;
+    }
+    toast.add({ type: "success", title: `You left "${board.name}"` });
+    router.refresh();
+  }
 
   async function setArchived(archived: boolean) {
     const error = await updateBoard(board.projectId, { archived });
@@ -114,13 +136,22 @@ export function BoardCardMenu({ board }: { board: Board }) {
             <SquareArrowOutUpRight className="size-4" />
             Open
           </DropdownMenuItem>
-          {board.archivedAt ? (
+          {!isOwner ? (
+            <DropdownMenuItem onClick={() => void leave()}>
+              <LogOut className="size-4" />
+              Leave board
+            </DropdownMenuItem>
+          ) : board.archivedAt ? (
             <DropdownMenuItem onClick={() => void setArchived(false)}>
               <ArchiveRestore className="size-4" />
               Restore
             </DropdownMenuItem>
           ) : (
             <>
+              <DropdownMenuItem onClick={() => setShareOpen(true)}>
+                <Share2 className="size-4" />
+                Share
+              </DropdownMenuItem>
               <DropdownMenuItem onClick={() => setRenameOpen(true)}>
                 <Pencil className="size-4" />
                 Rename
@@ -131,17 +162,22 @@ export function BoardCardMenu({ board }: { board: Board }) {
               </DropdownMenuItem>
             </>
           )}
-          <DropdownMenuSeparator />
-          <DropdownMenuItem
-            variant="destructive"
-            onClick={() => setConfirmOpen(true)}
-          >
-            <Trash2 className="size-4" />
-            Delete board
-          </DropdownMenuItem>
+          {isOwner && (
+            <>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                variant="destructive"
+                onClick={() => setConfirmOpen(true)}
+              >
+                <Trash2 className="size-4" />
+                Delete board
+              </DropdownMenuItem>
+            </>
+          )}
         </DropdownMenuContent>
       </DropdownMenu>
 
+      <ShareDialog board={board} open={shareOpen} onOpenChange={setShareOpen} />
       <RenameBoardDialog
         board={board}
         open={renameOpen}
