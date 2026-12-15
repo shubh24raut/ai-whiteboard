@@ -1,9 +1,7 @@
 "use client";
 
 import { useUser } from "@clerk/nextjs";
-import { Plus, WandSparkles } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
 import CreateNewBoardDialogue from "./CreateNewBoardDialogue";
 
 export function DashboardBanner() {
@@ -28,14 +26,6 @@ export function DashboardBanner() {
 
         <div className="flex flex-wrap gap-2 self-start sm:self-auto">
           <CreateNewBoardDialogue />
-          <Button
-            size="lg"
-            variant="outline"
-            className="gap-2 border-border bg-background shadow-sm hover:bg-background/90"
-          >
-            <WandSparkles className="size-4" />
-            AI Helper
-          </Button>
         </div>
       </div>
     </div>
