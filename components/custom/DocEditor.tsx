@@ -26,6 +26,8 @@ import {
   streamDoc,
   type DocAiErrorCode,
 } from "@/lib/docAi";
+import { downloadDoc } from "@/lib/downloadDoc";
+import { peekPendingDraft, takePendingDraft } from "@/lib/pendingDraft";
 import { checkReadable, docExtensions } from "@/lib/docExtensions";
 import { DOC_TYPES, type DocTypeId } from "@/lib/docPrompts";
 import { getDocStore, type DocStore, type LoadedDoc } from "@/lib/docStore";
@@ -100,7 +102,10 @@ function LoadedEditor({
   const hasCursor = React.useRef(false);
 
   const [aiOpen, setAiOpen] = React.useState(false);
-  const [docType, setDocType] = React.useState<DocTypeId>(DOC_TYPES[0].id);
+  const [initial] = React.useState(() => peekPendingDraft(projectId));
+  const [docType, setDocType] = React.useState<DocTypeId>(
+    initial?.docType ?? DOC_TYPES[0].id,
+  );
   const [writingId, setWritingId] = React.useState<string | null>(null);
   const [aiError, setAiError] = React.useState<DocAiErrorCode | null>(null);
   const [announcement, setAnnouncement] = React.useState("");
@@ -252,6 +257,18 @@ function LoadedEditor({
     }
   }
 
+  // AI Helper created this board and left a draft to write.
+  React.useEffect(() => {
+    // Next tick, so StrictMode's trial mount can't start and then abort it.
+    const timer = setTimeout(() => {
+      const request = takePendingDraft(projectId);
+      if (request) void generate(request);
+    });
+    return () => clearTimeout(timer);
+    // `generate` only touches refs, setters and the stable editor.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [projectId]);
+
   const draftActions = React.useMemo(
     () => ({
       writingId,
@@ -286,7 +303,10 @@ function LoadedEditor({
 
   return (
     <div className="flex h-full flex-col">
-      <DocToolbar editor={editor} />
+      <DocToolbar
+        editor={editor}
+        onDownload={() => downloadDoc(editor, titleRef.current)}
+      />
 
       <ConflictBanner
         what="doc"
@@ -370,6 +390,7 @@ function LoadedEditor({
           error={aiError && DOC_AI_ERROR_TEXT[aiError]}
           onGenerate={(request) => void generate(request)}
           onStop={stop}
+          initial={initial}
         />
       </div>
 

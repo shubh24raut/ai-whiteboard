@@ -67,13 +67,16 @@ export async function streamDoc(
     buffer += value;
     const lines = buffer.split("\n");
     buffer = lines.pop()!; // the last line may still be incomplete
+    let end: Exclude<DocAiEvent, { type: "text" }> | null = null;
     for (const line of lines) {
       if (!line) continue;
       const event = JSON.parse(line) as DocAiEvent;
-      if (event.type === "done") return;
-      if (event.type === "error") throw new DocAiError(event.code);
-      markdown += event.text;
+      if (event.type === "text") markdown += event.text;
+      else end = event;
     }
+    // Before ending: the last words often arrive together with "done".
     onText(markdown);
+    if (end?.type === "error") throw new DocAiError(end.code);
+    if (end) return;
   }
 }

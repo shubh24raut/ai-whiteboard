@@ -1,10 +1,12 @@
 import { GoogleGenAI, Type } from "@google/genai";
 import { NextRequest, NextResponse } from "next/server";
 
+import { aiRequests, db } from "@/db";
 import { MAX_AI_REQUEST_LENGTH, type AiErrorCode } from "@/lib/aiErrors";
 import { takeAiRequest } from "@/lib/aiLimit";
 import { AI_DEFAULT_PROMPT, AI_TOOLS } from "@/lib/aiPrompts";
 import { getLocalUser } from "@/lib/getLocalUser";
+import { guardBoard } from "@/lib/guardBoard";
 
 // A large diagram can take a while to come back.
 export const maxDuration = 120;
@@ -117,7 +119,7 @@ export async function POST(req: NextRequest) {
   const user = await getLocalUser();
   if (!user) return fail("failed", 401);
 
-  let body: { prompt?: unknown; toolId?: unknown };
+  let body: { prompt?: unknown; toolId?: unknown; projectId?: unknown };
   try {
     body = await req.json();
   } catch {
@@ -136,6 +138,14 @@ export async function POST(req: NextRequest) {
   if (!process.env.GEMINI_API_KEY) {
     console.error("GEMINI_API_KEY is not configured");
     return fail("failed", 500);
+  }
+
+  // The board the diagram is for, if it exists already.
+  let projectId: string | null = null;
+  if (body.projectId != null) {
+    const guard = await guardBoard(body.projectId, "edit");
+    if (guard.error) return guard.error;
+    projectId = guard.projectId;
   }
 
   const { code, refund } = await takeAiRequest(user.id);
@@ -211,7 +221,16 @@ Do not include markdown.`;
     }
     diagramResult.connections ??= [];
 
-    return NextResponse.json({ diagramResult });
+    const [{ id: requestId }] = await db
+      .insert(aiRequests)
+      .values({
+        userId: user.id,
+        kind: tool?.name ?? "Diagram",
+        prompt: request,
+        projectId,
+      })
+      .returning({ id: aiRequests.id });
+    return NextResponse.json({ diagramResult, requestId });
   } catch (err) {
     console.error("AI generate failed:", err);
     await refund();

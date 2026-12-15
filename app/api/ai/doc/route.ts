@@ -2,7 +2,7 @@ import { GoogleGenAI } from "@google/genai";
 import { eq } from "drizzle-orm";
 import { NextRequest, NextResponse } from "next/server";
 
-import { canvasData, db } from "@/db";
+import { aiRequests, canvasData, db } from "@/db";
 import { MAX_AI_REQUEST_LENGTH } from "@/lib/aiErrors";
 import { takeAiRequest } from "@/lib/aiLimit";
 import { describeCanvas } from "@/lib/describeCanvas";
@@ -112,6 +112,13 @@ export async function POST(req: NextRequest) {
     console.error("AI doc failed:", lastError);
     return isBusy(lastError) ? fail("busy", 503) : fail("failed", 502);
   }
+
+  await db.insert(aiRequests).values({
+    userId: guard.user.id,
+    kind: type.name,
+    prompt: request,
+    projectId: guard.projectId,
+  });
 
   // One JSON event per line. The final "done" tells the browser the draft is
   // whole; a stream that just ends was cut off.

@@ -8,6 +8,7 @@ import {
   Bold,
   ChevronDown,
   Code,
+  Download,
   Italic,
   Link as LinkIcon,
   List,
@@ -287,7 +288,13 @@ const Divider = () => (
   <Toolbar.Separator className="mx-1 h-5 w-px shrink-0 bg-border" />
 );
 
-export function DocToolbar({ editor }: { editor: Editor }) {
+export function DocToolbar({
+  editor,
+  onDownload,
+}: {
+  editor: Editor;
+  onDownload: () => void;
+}) {
   const isMobile = useIsMobile();
   const [moreOpen, setMoreOpen] = React.useState(false);
   const [linkOpen, setLinkOpen] = React.useState(false);
@@ -438,6 +445,19 @@ export function DocToolbar({ editor }: { editor: Editor }) {
                 </Button>
               ))}
             </div>
+            <div className="mt-3 border-t px-2 pt-3">
+              <Button
+                variant="ghost"
+                className="h-11 w-full justify-start gap-3 rounded-lg"
+                onClick={() => {
+                  onDownload();
+                  setMoreOpen(false);
+                }}
+              >
+                <Download />
+                Download as Markdown
+              </Button>
+            </div>
             <div className="mt-3 border-t px-4 pt-4">
               <LinkForm editor={editor} onDone={fromSheet(() => {})} />
             </div>
@@ -520,6 +540,15 @@ export function DocToolbar({ editor }: { editor: Editor }) {
         {tool(DIVIDER)}
         <Divider />
         {[UNDO, REDO].map(tool)}
+        <Divider />
+        <Toolbar.Button
+          className={itemClass}
+          aria-label="Download as Markdown"
+          title="Download as Markdown"
+          onClick={onDownload}
+        >
+          <Download />
+        </Toolbar.Button>
       </Toolbar.Root>
     </div>
   );

@@ -102,6 +102,26 @@ export const aiUsage = pgTable(
   (table) => [primaryKey({ columns: [table.key, table.day] })],
 );
 
+/** What each person asked AI for. Only ever shown to them. */
+export const aiRequests = pgTable(
+  "ai_requests",
+  {
+    id: serial("id").primaryKey(),
+    userId: integer("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    /** Name of the tool or doc type, such as "Flowchart". */
+    kind: text("kind").notNull(),
+    prompt: text("prompt").notNull(),
+    // Null until a board exists for it, and again once that board is deleted.
+    projectId: varchar("project_id").references(() => boards.projectId, {
+      onDelete: "set null",
+    }),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (table) => [index("ai_requests_user_idx").on(table.userId, table.createdAt)],
+);
+
 export type User = typeof users.$inferSelect;
 export type NewUser = typeof users.$inferInsert;
 export type Board = typeof boards.$inferSelect;

@@ -3,6 +3,7 @@
 import * as React from "react";
 import { ArrowUp, Square } from "lucide-react";
 
+import { AiOptions } from "@/components/custom/AiOptions";
 import { AiPanelShell } from "@/components/custom/AiPanelShell";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -10,7 +11,6 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { MAX_AI_REQUEST_LENGTH } from "@/lib/aiErrors";
 import { DOC_TYPES, type DocTypeId } from "@/lib/docPrompts";
-import { cn } from "@/lib/utils";
 
 export type DocAiRequest = {
   docType: DocTypeId;
@@ -28,6 +28,7 @@ export function DocAiPanel({
   error,
   onGenerate,
   onStop,
+  initial,
 }: {
   open: boolean;
   onClose: () => void;
@@ -38,10 +39,14 @@ export function DocAiPanel({
   error: string | null;
   onGenerate: (request: DocAiRequest) => void;
   onStop: () => void;
+  /** Request the panel starts with, when AI Helper sent the person here. */
+  initial: DocAiRequest | null;
 }) {
   // Stays mounted while closed, so the request text survives.
-  const [prompt, setPrompt] = React.useState("");
-  const [useDrawing, setUseDrawing] = React.useState(false);
+  const [prompt, setPrompt] = React.useState(initial?.prompt ?? "");
+  const [useDrawing, setUseDrawing] = React.useState(
+    initial?.useDrawing ?? false,
+  );
   const promptRef = React.useRef<HTMLTextAreaElement>(null);
 
   React.useEffect(() => {
@@ -80,37 +85,12 @@ export function DocAiPanel({
           >
             What do you want to write?
           </p>
-          <div className="mt-3 grid grid-cols-2 gap-2">
-            {DOC_TYPES.map((t) => (
-              <button
-                key={t.id}
-                type="button"
-                aria-pressed={t.id === docType}
-                onClick={() => onDocTypeChange(t.id)}
-                className={cn(
-                  "flex items-center gap-2.5 rounded-xl border bg-card p-2.5 text-left outline-none transition-colors hover:border-foreground/20 focus-visible:ring-[3px] focus-visible:ring-ring/50",
-                  t.id === docType && "border-primary ring-1 ring-primary",
-                )}
-              >
-                <span
-                  className={cn(
-                    "grid size-8 shrink-0 place-items-center rounded-lg",
-                    t.iconClass,
-                  )}
-                >
-                  <t.icon className="size-4" />
-                </span>
-                <span className="min-w-0">
-                  <span className="block truncate text-sm font-medium">
-                    {t.name}
-                  </span>
-                  <span className="block truncate text-xs text-muted-foreground">
-                    {t.desc}
-                  </span>
-                </span>
-              </button>
-            ))}
-          </div>
+          <AiOptions
+            className="mt-3"
+            options={DOC_TYPES}
+            value={docType}
+            onChange={onDocTypeChange}
+          />
         </fieldset>
 
         <div className="shrink-0 border-t p-4">

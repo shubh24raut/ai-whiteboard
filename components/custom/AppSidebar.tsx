@@ -34,8 +34,6 @@ type NavItem = {
   title: string;
   url: string;
   icon: LucideIcon;
-  /** No page yet: shown disabled with an "In development" label. */
-  inDevelopment?: boolean;
 };
 
 const myBoards: NavItem[] = [
@@ -57,32 +55,16 @@ const others: NavItem[] = [
     title: "AI Helper",
     url: "/dashboard/ai-helper",
     icon: WandSparkles,
-    inDevelopment: true,
   },
   {
     title: "Settings",
     url: "/dashboard/settings",
     icon: Settings,
-    inDevelopment: true,
   },
 ];
 
 function NavMenuItem({ item, count = 0 }: { item: NavItem; count?: number }) {
   const pathname = usePathname();
-
-  if (item.inDevelopment) {
-    return (
-      <SidebarMenuItem>
-        <SidebarMenuButton disabled>
-          <item.icon />
-          <span>{item.title}</span>
-        </SidebarMenuButton>
-        <SidebarMenuBadge className="text-muted-foreground">
-          In development
-        </SidebarMenuBadge>
-      </SidebarMenuItem>
-    );
-  }
 
   const isActive =
     item.url === "/dashboard"

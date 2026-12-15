@@ -126,6 +126,7 @@ function Whiteboard({ projectId }: { projectId: string }) {
         )}
 
         <AiSidebar
+          projectId={projectId}
           open={aiOpen}
           onClose={() => setAiOpen(false)}
           excalidrawApi={excalidrawApi}

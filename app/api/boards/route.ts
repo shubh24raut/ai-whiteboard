@@ -1,7 +1,7 @@
-import { boards, db } from "@/db";
+import { aiRequests, boards, db } from "@/db";
 import { getLocalUser } from "@/lib/getLocalUser";
 import { guardBoard, isBoardId } from "@/lib/guardBoard";
-import { eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { NextRequest, NextResponse } from "next/server";
 
@@ -25,7 +25,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
   }
 
-  let body: { name?: unknown; projectId?: unknown };
+  let body: { name?: unknown; projectId?: unknown; aiRequestId?: unknown };
   try {
     body = await req.json();
   } catch {
@@ -57,6 +57,20 @@ export async function POST(req: NextRequest) {
       .insert(boards)
       .values({ name, projectId, userId: user.id })
       .returning();
+
+    // AI Helper makes the diagram first: link its request to the new board.
+    if (Number.isSafeInteger(body.aiRequestId)) {
+      await db
+        .update(aiRequests)
+        .set({ projectId })
+        .where(
+          and(
+            eq(aiRequests.id, body.aiRequestId as number),
+            eq(aiRequests.userId, user.id),
+            isNull(aiRequests.projectId),
+          ),
+        );
+    }
 
     // Bust the Data + Router cache for the board list.
     revalidatePath("/dashboard", "layout");
