@@ -1,3 +1,4 @@
+import { getSchema, type JSONContent } from "@tiptap/core";
 import { Document } from "@tiptap/extension-document";
 import { TaskItem, TaskList } from "@tiptap/extension-list";
 import { TableKit } from "@tiptap/extension-table";
@@ -23,3 +24,11 @@ export const docExtensions = [
   Markdown,
   AiDraft,
 ];
+
+/**
+ * Throws if the editor can't read a stored doc. Tiptap would show a blank page
+ * instead, and in the editor the next keystroke would save that over it.
+ */
+export function checkReadable(content: JSONContent | null) {
+  if (content) getSchema(docExtensions).nodeFromJSON(content).check();
+}

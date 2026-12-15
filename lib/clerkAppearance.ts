@@ -22,7 +22,8 @@ export const clerkAppearance = {
     formFieldLabel: "text-foreground",
     formFieldInput:
       "bg-background border-border text-foreground focus:ring-2 focus:ring-ring",
-    formFieldInputShowPasswordButton: "text-muted-foreground hover:text-foreground",
+    formFieldInputShowPasswordButton:
+      "text-muted-foreground hover:text-foreground",
     formButtonPrimary:
       "bg-primary text-primary-foreground hover:bg-primary/90 shadow-sm normal-case",
     formButtonReset: "text-muted-foreground hover:text-foreground",
@@ -33,7 +34,9 @@ export const clerkAppearance = {
     identityPreviewEditButton: "text-primary hover:text-primary/80",
     otpCodeFieldInput: "bg-background border-border text-foreground",
     formResendCodeLink: "text-primary hover:text-primary/80",
-    userButtonPopoverCard: "bg-popover text-popover-foreground border border-border",
-    userButtonPopoverActionButton: "hover:bg-accent hover:text-accent-foreground",
+    userButtonPopoverCard:
+      "bg-popover text-popover-foreground border border-border",
+    userButtonPopoverActionButton:
+      "hover:bg-accent hover:text-accent-foreground",
   },
 } as const;

@@ -15,6 +15,13 @@
       "when": 1797328246032,
       "tag": "0001_accounts_and_ai_limits",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797328644210,
+      "tag": "0002_archive_boards",
+      "breakpoints": true
     }
   ]
 }

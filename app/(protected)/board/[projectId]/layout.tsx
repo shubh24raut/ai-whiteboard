@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 
 import { BoardCanvasProvider } from "@/components/custom/BoardCanvasProvider";
 import { BoardHeader } from "@/components/custom/BoardHeader";
-import { getBoard } from "@/lib/getBoard";
+import { getBoardAccess } from "@/lib/getBoardAccess";
 
 export default async function BoardLayout({
   children,
@@ -12,16 +12,20 @@ export default async function BoardLayout({
   params: Promise<{ projectId: string }>;
 }) {
   const { projectId } = await params;
-  const board = await getBoard(projectId);
+  const access = await getBoardAccess(projectId);
 
-  if (!board) {
-    notFound();
-  }
+  if (!access) notFound();
+  const { board, canEdit } = access;
 
   return (
     <BoardCanvasProvider>
       <div className="flex h-svh flex-col">
-        <BoardHeader board={{ name: board.name, projectId: board.projectId }} />
+        <BoardHeader
+          board={{ name: board.name, projectId: board.projectId }}
+          viewOnly={
+            canEdit ? null : board.archivedAt ? "Archived" : "View only"
+          }
+        />
         <main className="min-h-0 flex-1">{children}</main>
       </div>
     </BoardCanvasProvider>

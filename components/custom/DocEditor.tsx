@@ -1,7 +1,6 @@
 "use client";
 
 import * as React from "react";
-import { getSchema } from "@tiptap/core";
 import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
 
 import "./doc-content.css";
@@ -27,20 +26,12 @@ import {
   streamDoc,
   type DocAiErrorCode,
 } from "@/lib/docAi";
-import { docExtensions } from "@/lib/docExtensions";
+import { checkReadable, docExtensions } from "@/lib/docExtensions";
 import { DOC_TYPES, type DocTypeId } from "@/lib/docPrompts";
 import { getDocStore, type DocStore, type LoadedDoc } from "@/lib/docStore";
 
 const MAX_TITLE_LENGTH = 300; // same limit as /api/doc
 const PAINT_EVERY_MS = 100;
-
-/**
- * Throws if the editor can't read the stored doc. Tiptap would show a blank
- * page instead, and the next keystroke would save that over the original.
- */
-function checkReadable({ content }: LoadedDoc) {
-  if (content) getSchema(docExtensions).nodeFromJSON(content).check();
-}
 
 export function DocEditor({ projectId }: { projectId: string }) {
   const [store] = React.useState(() => getDocStore(projectId));
@@ -53,7 +44,7 @@ export function DocEditor({ projectId }: { projectId: string }) {
     store
       .load()
       .then((loaded) => {
-        checkReadable(loaded);
+        checkReadable(loaded.content);
         if (!cancelled) setDoc(loaded);
       })
       .catch((err) => {

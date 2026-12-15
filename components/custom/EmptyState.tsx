@@ -16,9 +16,9 @@ export function EmptyState() {
         to agents.
       </p>
 
-     <div className="pt-2">
-       <CreateNewBoardDialogue />
-     </div>
+      <div className="pt-2">
+        <CreateNewBoardDialogue />
+      </div>
     </div>
   );
 }

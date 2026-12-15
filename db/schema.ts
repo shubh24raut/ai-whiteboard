@@ -28,6 +28,8 @@ export const boards = pgTable("boards", {
     .notNull()
     .references(() => users.id, { onDelete: "cascade" }),
   name: text("name").notNull(),
+  // Set while archived: view-only, and visible to the owner alone.
+  archivedAt: timestamp("archived_at"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 

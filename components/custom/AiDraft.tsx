@@ -34,48 +34,51 @@ function AiDraftView({ node }: NodeViewProps) {
       className="ai-draft my-6 rounded-lg bg-indigo-500/8 px-4 pt-1 pb-3 dark:bg-indigo-400/12"
     >
       <NodeViewContent contentEditable={!writing} />
-      <div
-        contentEditable={false}
-        className="sticky bottom-3 mt-4 flex w-fit items-center gap-1 rounded-full border bg-background p-1 font-sans shadow-md select-none"
-      >
-        {writing ? (
-          <>
-            <span className="flex items-center gap-2 px-3 text-sm text-muted-foreground">
-              <Loader2 className="size-4 animate-spin" />
-              AI is writing
-            </span>
-            <Button
-              size="sm"
-              variant="outline"
-              className="max-md:h-11"
-              onClick={actions.stop}
-            >
-              <Square />
-              Stop
-            </Button>
-          </>
-        ) : (
-          <>
-            <Button
-              size="sm"
-              className="max-md:h-11"
-              onClick={() => actions?.keep(id)}
-            >
-              <Check />
-              Keep
-            </Button>
-            <Button
-              size="sm"
-              variant="ghost"
-              className="max-md:h-11"
-              onClick={() => actions?.discard(id)}
-            >
-              <Trash2 />
-              Discard
-            </Button>
-          </>
-        )}
-      </div>
+      {/* no actions means view-only: the draft is marked but can't be decided on */}
+      {actions && (
+        <div
+          contentEditable={false}
+          className="sticky bottom-3 mt-4 flex w-fit items-center gap-1 rounded-full border bg-background p-1 font-sans shadow-md select-none"
+        >
+          {writing ? (
+            <>
+              <span className="flex items-center gap-2 px-3 text-sm text-muted-foreground">
+                <Loader2 className="size-4 animate-spin" />
+                AI is writing
+              </span>
+              <Button
+                size="sm"
+                variant="outline"
+                className="max-md:h-11"
+                onClick={actions.stop}
+              >
+                <Square />
+                Stop
+              </Button>
+            </>
+          ) : (
+            <>
+              <Button
+                size="sm"
+                className="max-md:h-11"
+                onClick={() => actions.keep(id)}
+              >
+                <Check />
+                Keep
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                className="max-md:h-11"
+                onClick={() => actions.discard(id)}
+              >
+                <Trash2 />
+                Discard
+              </Button>
+            </>
+          )}
+        </div>
+      )}
     </NodeViewWrapper>
   );
 }

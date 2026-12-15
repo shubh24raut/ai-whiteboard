@@ -15,7 +15,10 @@ function hasText(node: DocNode): boolean {
 }
 
 export async function GET(req: NextRequest) {
-  const guard = await guardBoard(req.nextUrl.searchParams.get("projectId"));
+  const guard = await guardBoard(
+    req.nextUrl.searchParams.get("projectId"),
+    "view",
+  );
   if (guard.error) return guard.error;
   const { projectId } = guard;
 
@@ -55,7 +58,7 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const guard = await guardBoard(body.projectId);
+  const guard = await guardBoard(body.projectId, "edit");
   if (guard.error) return guard.error;
   const { projectId } = guard;
 

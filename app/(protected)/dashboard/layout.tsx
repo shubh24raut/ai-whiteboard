@@ -12,10 +12,16 @@ import { UserButton } from "@clerk/nextjs";
 
 async function DashboardLayout({ children }: { children: React.ReactNode }) {
   const boards = await getUserBoards();
+  const archived = boards.filter((b) => b.archivedAt).length;
 
   return (
     <SidebarProvider>
-      <AppSidebar boardsCreated={boards.length} />
+      <AppSidebar
+        counts={{
+          "/dashboard": boards.length - archived,
+          "/dashboard/archived": archived,
+        }}
+      />
       <SidebarInset>
         <header className="sticky top-0 z-10 flex h-14 shrink-0 items-center gap-2 border-b bg-background/80 px-4 backdrop-blur">
           <div className="flex w-full items-center justify-between">

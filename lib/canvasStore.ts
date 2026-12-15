@@ -1,7 +1,7 @@
 import axios from "axios";
 
 import { toast } from "@/components/ui/toast";
-import { AutoSaver } from "@/lib/autoSaver";
+import { AutoSaver, SaveRefusedError } from "@/lib/autoSaver";
 
 // Excalidraw's own types don't survive the JSON round trip, so these stay loose.
 export type CanvasScene = {
@@ -65,13 +65,23 @@ async function sendCanvas(
     }
   }
 
-  await axios.post("/api/canvas", {
-    projectId,
-    elements: scene.elements,
-    appState: scene.appState,
-    files: scene.files,
-    thumbnail,
-  });
+  try {
+    await axios.post("/api/canvas", {
+      projectId,
+      elements: scene.elements,
+      appState: scene.appState,
+      files: scene.files,
+      thumbnail,
+    });
+  } catch (err) {
+    const res = axios.isAxiosError(err) ? err.response : undefined;
+    if (res && [400, 401, 403, 404].includes(res.status)) {
+      throw new SaveRefusedError(
+        res.data?.message ?? "This drawing can't be saved",
+      );
+    }
+    throw err;
+  }
 
   toast.add({ type: "success", title: "Canvas saved" });
 }

@@ -84,7 +84,7 @@ export class DocStore {
       this.newerVersion = current?.version ?? 0;
       throw new SaveRefusedError("This doc was changed somewhere else", true);
     }
-    if ([400, 401, 404, 413].includes(res.status)) {
+    if ([400, 401, 403, 404, 413].includes(res.status)) {
       throw new SaveRefusedError(data?.message ?? "This doc can't be saved");
     }
     throw new Error(`Saving the doc failed (${res.status})`);

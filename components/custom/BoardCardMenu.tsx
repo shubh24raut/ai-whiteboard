@@ -2,7 +2,15 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { Loader2, MoreHorizontal, SquareArrowOutUpRight, Trash2 } from "lucide-react";
+import {
+  Archive,
+  ArchiveRestore,
+  Loader2,
+  MoreHorizontal,
+  Pencil,
+  SquareArrowOutUpRight,
+  Trash2,
+} from "lucide-react";
 
 import type { Board } from "@/db";
 import { Button } from "@/components/ui/button";
@@ -24,11 +32,31 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { toast } from "@/components/ui/toast";
+import { RenameBoardDialog } from "@/components/custom/RenameBoardDialog";
+import { updateBoard } from "@/lib/updateBoard";
 
 export function BoardCardMenu({ board }: { board: Board }) {
   const router = useRouter();
   const [confirmOpen, setConfirmOpen] = React.useState(false);
   const [isDeleting, setIsDeleting] = React.useState(false);
+  const [renameOpen, setRenameOpen] = React.useState(false);
+
+  async function setArchived(archived: boolean) {
+    const error = await updateBoard(board.projectId, { archived });
+    if (error) {
+      toast.add({
+        type: "error",
+        title: archived ? "Couldn't archive board" : "Couldn't restore board",
+        description: error,
+      });
+      return;
+    }
+    toast.add({
+      type: "success",
+      title: `"${board.name}" ${archived ? "archived" : "restored"}`,
+    });
+    router.refresh();
+  }
 
   async function handleDelete() {
     setIsDeleting(true);
@@ -86,6 +114,23 @@ export function BoardCardMenu({ board }: { board: Board }) {
             <SquareArrowOutUpRight className="size-4" />
             Open
           </DropdownMenuItem>
+          {board.archivedAt ? (
+            <DropdownMenuItem onClick={() => void setArchived(false)}>
+              <ArchiveRestore className="size-4" />
+              Restore
+            </DropdownMenuItem>
+          ) : (
+            <>
+              <DropdownMenuItem onClick={() => setRenameOpen(true)}>
+                <Pencil className="size-4" />
+                Rename
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => void setArchived(true)}>
+                <Archive className="size-4" />
+                Archive
+              </DropdownMenuItem>
+            </>
+          )}
           <DropdownMenuSeparator />
           <DropdownMenuItem
             variant="destructive"
@@ -96,6 +141,12 @@ export function BoardCardMenu({ board }: { board: Board }) {
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
+
+      <RenameBoardDialog
+        board={board}
+        open={renameOpen}
+        onOpenChange={setRenameOpen}
+      />
 
       <AlertDialog
         open={confirmOpen}
@@ -108,7 +159,7 @@ export function BoardCardMenu({ board }: { board: Board }) {
           <AlertDialogHeader>
             <AlertDialogTitle>Delete “{board.name}”?</AlertDialogTitle>
             <AlertDialogDescription>
-              This permanently deletes the board and everything on it. This
+              This permanently deletes the whiteboard and its doc. This
               can&apos;t be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>

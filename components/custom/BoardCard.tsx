@@ -8,7 +8,7 @@ import { BoardCardMenu } from "@/components/custom/BoardCardMenu";
 export function BoardCard({ board }: { board: BoardListItem }) {
   return (
     <div className="group relative flex flex-col overflow-hidden rounded-xl border bg-card transition-colors hover:border-foreground/20">
-      <div className="absolute right-2 top-2 z-10 opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100">
+      <div className="absolute right-2 top-2 z-10 opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100">
         <BoardCardMenu board={board} />
       </div>
 

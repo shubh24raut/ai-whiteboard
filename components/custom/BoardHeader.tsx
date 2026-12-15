@@ -42,8 +42,11 @@ const STATUS_TEXT: Record<SaveStatus, string> = {
 
 export function BoardHeader({
   board,
+  viewOnly,
 }: {
   board: { name: string; projectId: string };
+  /** Why there is nothing to save, e.g. "Archived"; null when editable. */
+  viewOnly: string | null;
 }) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -143,26 +146,39 @@ export function BoardHeader({
               {statusText}
             </span>
           )}
-          <Button
-            size="sm"
-            onClick={() => void save()}
-            disabled={!canSave}
-            className="gap-2 max-md:hidden"
-          >
-            <Save className="size-4" />
-            Save
-          </Button>
-          {/* phones: one button that both saves and shows the status */}
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={() => void save()}
-            disabled={!canSave}
-            aria-label={statusText ? `Save. ${statusText}` : "Save"}
-            className={cn("size-11 md:hidden", unsaved && "text-destructive")}
-          >
-            <StatusIcon className={cn("size-5", saving && "animate-spin")} />
-          </Button>
+          {viewOnly ? (
+            <span className="rounded-full border px-2.5 py-1 text-xs text-muted-foreground">
+              {viewOnly}
+            </span>
+          ) : (
+            <>
+              <Button
+                size="sm"
+                onClick={() => void save()}
+                disabled={!canSave}
+                className="gap-2 max-md:hidden"
+              >
+                <Save className="size-4" />
+                Save
+              </Button>
+              {/* phones: one button that both saves and shows the status */}
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={() => void save()}
+                disabled={!canSave}
+                aria-label={statusText ? `Save. ${statusText}` : "Save"}
+                className={cn(
+                  "size-11 md:hidden",
+                  unsaved && "text-destructive",
+                )}
+              >
+                <StatusIcon
+                  className={cn("size-5", saving && "animate-spin")}
+                />
+              </Button>
+            </>
+          )}
           <Separator
             orientation="vertical"
             className="mx-1 h-5 max-md:hidden"

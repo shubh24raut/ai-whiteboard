@@ -50,7 +50,6 @@ const myBoards: NavItem[] = [
     title: "Archived",
     url: "/dashboard/archived",
     icon: Archive,
-    inDevelopment: true,
   },
 ];
 
@@ -106,7 +105,12 @@ function NavMenuItem({ item, count = 0 }: { item: NavItem; count?: number }) {
   );
 }
 
-export function AppSidebar({ boardsCreated = 0 }: { boardsCreated?: number }) {
+export function AppSidebar({
+  counts,
+}: {
+  /** Boards behind each link, by its url. */
+  counts: Record<string, number>;
+}) {
   const { user } = useUser();
 
   return (
@@ -136,7 +140,7 @@ export function AppSidebar({ boardsCreated = 0 }: { boardsCreated?: number }) {
                 <NavMenuItem
                   key={item.url}
                   item={item}
-                  count={item.url === "/dashboard" ? boardsCreated : 0}
+                  count={counts[item.url]}
                 />
               ))}
             </SidebarMenu>

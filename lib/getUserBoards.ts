@@ -1,6 +1,6 @@
 import "server-only";
 import { cache } from "react";
-import { desc, eq } from "drizzle-orm";
+import { desc, eq, getTableColumns } from "drizzle-orm";
 
 import { boards, canvasData, db, docData, type Board } from "@/db";
 import { getLocalUser } from "@/lib/getLocalUser";
@@ -11,7 +11,7 @@ export type BoardListItem = Board & {
 };
 
 /**
- * Boards owned by the signed-in user, newest first, with the canvas preview
+ * Boards owned by the signed-in user, archived ones included, newest first, with the canvas preview
  * and whether the board's doc has anything in it.
  * `cache()` dedupes the query across a single request (layout + page).
  */
@@ -21,11 +21,7 @@ export const getUserBoards = cache(async (): Promise<BoardListItem[]> => {
 
   return db
     .select({
-      id: boards.id,
-      projectId: boards.projectId,
-      userId: boards.userId,
-      name: boards.name,
-      createdAt: boards.createdAt,
+      ...getTableColumns(boards),
       thumbnail: canvasData.thumbnail,
       hasDoc: docData.hasContent,
     })

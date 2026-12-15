@@ -42,7 +42,7 @@ export async function POST(req: NextRequest) {
     return fail("failed", 400);
   }
 
-  const guard = await guardBoard(body.projectId);
+  const guard = await guardBoard(body.projectId, "edit");
   if (guard.error) return guard.error;
 
   // Only known document types: the browser never supplies a system prompt.

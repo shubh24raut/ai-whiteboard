@@ -2,41 +2,53 @@ import "server-only";
 import { NextResponse } from "next/server";
 
 import type { User } from "@/db";
-import { getBoard } from "@/lib/getBoard";
+import { getBoardAccess, type BoardAccess } from "@/lib/getBoardAccess";
 import { getLocalUser } from "@/lib/getLocalUser";
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** Auth + ownership guard for every route that reads or writes a board. */
+export const isBoardId = (value: unknown): value is string =>
+  typeof value === "string" && UUID_RE.test(value);
+
+const refuse = (message: string, status: number) => ({
+  error: NextResponse.json({ message }, { status }),
+});
+
+/**
+ * Access guard for every route that touches a board.
+ * `need` is what the route is about to do: "view" or "edit" its content, or
+ * "own" for renaming, archiving, sharing and deleting.
+ */
 export async function guardBoard(
   projectId: unknown,
+  need: "view" | "edit" | "own",
 ): Promise<
-  { projectId: string; user: User; error?: undefined } | { error: NextResponse }
+  | (BoardAccess & { projectId: string; user: User; error?: undefined })
+  | { error: NextResponse }
 > {
-  if (typeof projectId !== "string" || !UUID_RE.test(projectId)) {
-    return {
-      error: NextResponse.json(
-        { message: "A valid projectId is required" },
-        { status: 400 },
-      ),
-    };
+  if (!isBoardId(projectId)) {
+    return refuse("A valid projectId is required", 400);
   }
 
   const user = await getLocalUser();
-  if (!user) {
-    return {
-      error: NextResponse.json({ message: "Unauthorized" }, { status: 401 }),
-    };
+  if (!user) return refuse("Unauthorized", 401);
+
+  // No access looks the same as no such board, so ids can't be probed.
+  const access = await getBoardAccess(projectId);
+  if (!access) return refuse("Board not found", 404);
+
+  if (need === "edit" && !access.canEdit) {
+    return refuse(
+      access.board.archivedAt
+        ? "This board is archived. Restore it to make changes."
+        : "You can view this board but not change it.",
+      403,
+    );
+  }
+  if (need === "own" && access.role !== "owner") {
+    return refuse("Only the board's owner can do this.", 403);
   }
 
-  // getBoard returns the board only if it belongs to the signed-in user.
-  const board = await getBoard(projectId);
-  if (!board) {
-    return {
-      error: NextResponse.json({ message: "Board not found" }, { status: 404 }),
-    };
-  }
-
-  return { projectId, user };
+  return { ...access, projectId, user };
 }
