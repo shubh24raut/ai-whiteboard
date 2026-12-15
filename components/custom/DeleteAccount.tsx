@@ -42,6 +42,8 @@ export function DeleteAccount() {
     }
     // The account is gone already; this only clears the session in the browser.
     await signOut().catch(() => {});
+    // A full page load, so nothing of the old account stays in memory.
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
     window.location.assign("/");
   }
 

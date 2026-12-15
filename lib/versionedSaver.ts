@@ -72,7 +72,7 @@ export class VersionedSaver<T> extends AutoSaver<T> {
       throw new SaveRefusedError(
         data?.message ??
           (res.status === 413
-            ? `This ${what} is too large to save.`
+            ? `This ${what} is too large to save.${what === "whiteboard" ? " Remove some images." : ""}`
             : `This ${what} can't be saved.`),
       );
     }

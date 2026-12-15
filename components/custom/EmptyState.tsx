@@ -1,6 +1,6 @@
-import { FilePlus2, Plus } from "lucide-react";
+import Link from "next/link";
+import { FilePlus2 } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
 import CreateNewBoardDialogue from "./CreateNewBoardDialogue";
 
 export function EmptyState() {
@@ -12,8 +12,14 @@ export function EmptyState() {
 
       <h2 className="mt-5 text-lg font-semibold">No whiteboards yet</h2>
       <p className="mt-1 max-w-sm text-sm text-muted-foreground">
-        Create your first whiteboard to start sketching ideas and handing them
-        to agents.
+        Create one and start drawing, or describe an idea to{" "}
+        <Link
+          href="/dashboard/ai-helper"
+          className="text-foreground underline underline-offset-4"
+        >
+          AI Helper
+        </Link>{" "}
+        and get a diagram and a doc to start from.
       </p>
 
       <div className="pt-2">

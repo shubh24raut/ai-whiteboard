@@ -1,9 +1,9 @@
 "use client";
 
-import * as React from "react";
 import { useTheme } from "next-themes";
 import { Monitor, Moon, Sun } from "lucide-react";
 
+import { useMounted } from "@/hooks/use-mounted";
 import { cn } from "@/lib/utils";
 
 const THEMES = [
@@ -15,8 +15,7 @@ const THEMES = [
 export function ThemePicker() {
   const { theme, setTheme } = useTheme();
   // The choice lives in the browser, so the server can't know it.
-  const [mounted, setMounted] = React.useState(false);
-  React.useEffect(() => setMounted(true), []);
+  const mounted = useMounted();
 
   return (
     <div

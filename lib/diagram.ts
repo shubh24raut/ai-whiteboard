@@ -23,8 +23,29 @@ export async function toElements(
   pos: { x: number; y: number },
 ) {
   // Excalidraw touches `window` on import, so load it lazily.
-  const { convertToExcalidrawElements } =
+  const { convertToExcalidrawElements, exportToCanvas, FONT_FAMILY } =
     await import("@excalidraw/excalidraw");
+
+  // Text is measured in the browser, so its font has to be there first. With no
+  // whiteboard open nothing has loaded it yet, and labels would come out too
+  // narrow and be cut off. Exporting is the public way to get it loaded.
+  const text = [...result.elements, ...(result.connections ?? [])]
+    .map((e) => ("text" in e ? e.text : "label" in e ? e.label : "") ?? "")
+    .join(" ");
+  await exportToCanvas({
+    elements: [
+      {
+        ...{ id: "font", type: "text", x: 0, y: 0, width: 1, height: 1 },
+        ...{ text, originalText: text, fontSize: 14 },
+        fontFamily: FONT_FAMILY.Excalifont,
+      },
+    ] as unknown as Parameters<typeof exportToCanvas>[0]["elements"],
+    files: null,
+    maxWidthOrHeight: 1,
+  }).catch((err: unknown) =>
+    console.warn("Loading the whiteboard font failed:", err),
+  );
+
   const { x: ox, y: oy } = pos;
 
   const DEFAULT_W = 160;

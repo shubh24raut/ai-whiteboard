@@ -111,6 +111,7 @@ function ShareSettings({ projectId }: { projectId: string }) {
   );
 
   React.useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- shows it is loading
     void load();
   }, [load]);
 

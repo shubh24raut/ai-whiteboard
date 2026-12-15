@@ -1,4 +1,5 @@
 import { toast } from "@/components/ui/toast";
+import { shrinkImage } from "@/lib/shrinkImage";
 import { VersionedSaver } from "@/lib/versionedSaver";
 
 // Excalidraw's own types don't survive the JSON round trip, so these stay loose.
@@ -11,21 +12,36 @@ export type CanvasScene = {
   files: any;
 };
 
+type StoredFiles = Record<string, Parameters<typeof shrinkImage>[0]>;
+
 const SAVE_DELAY_MS = 5000;
 const LOAD_TIMEOUT_MS = 60_000;
 
 /** Loads and saves one board's drawing. Kept for the life of the tab. */
 export class CanvasStore {
   readonly saver: VersionedSaver<CanvasScene>;
+  /** Smaller copies of images, by file id, so each is only made once. */
+  private images = new Map<string, ReturnType<typeof shrinkImage>>();
 
   constructor(private projectId: string) {
     this.saver = new VersionedSaver({
       url: "/api/canvas",
       what: "whiteboard",
       delayMs: SAVE_DELAY_MS,
-      toBody: async (scene) => ({ ...(await toStored(scene)), projectId }),
+      toBody: async (scene) => {
+        const { files, ...rest } = await toStored(scene);
+        return { ...rest, files: await this.shrink(files), projectId };
+      },
       onSaved: () => toast.add({ type: "success", title: "Canvas saved" }),
     });
+  }
+
+  private async shrink(files: StoredFiles) {
+    const entries = Object.entries(files).map(async ([id, file]) => {
+      if (!this.images.has(id)) this.images.set(id, shrinkImage(file));
+      return [id, await this.images.get(id)!] as const;
+    });
+    return Object.fromEntries(await Promise.all(entries));
   }
 
   async load(): Promise<Pick<CanvasScene, "elements" | "files">> {
@@ -92,7 +108,7 @@ async function toStored({ elements, appState, files }: CanvasScene) {
   return {
     elements: scene.elements,
     appState: scene.appState,
-    files: scene.files,
+    files: (scene.files ?? {}) as StoredFiles,
     thumbnail,
   };
 }

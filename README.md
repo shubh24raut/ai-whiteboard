@@ -1,0 +1,85 @@
+# Inkline
+
+A whiteboard with a doc on the other side. Describe an idea, and AI draws the diagram and writes the doc. Both stay normal, editable content.
+
+![A flowchart on an Inkline whiteboard](public/screenshots/whiteboard-light.webp)
+
+![The same board's doc, with a checklist and a table](public/screenshots/doc-light.webp)
+
+## What it does
+
+- **AI Helper:** one idea becomes a new board with a diagram and a matching doc.
+- **Whiteboard:** Excalidraw, with AI that adds diagrams to the canvas as normal shapes.
+- **Docs:** headings, checklists, tables and code. AI text streams in as a draft that you keep or discard. Docs download as Markdown.
+- **Sharing:** a view-only public link, or invitations by email to view or edit.
+- **Boards:** rename, archive, restore and delete.
+- **Account:** deleting it removes every board, doc, invitation and AI request.
+
+Two people can edit the same board, but not live: there are no shared cursors. If both change the same thing, the second person chooses which copy to keep.
+
+## Built with
+
+Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4, Excalidraw, Tiptap, Clerk, Neon Postgres with Drizzle, and Google Gemini.
+
+## How it fits together
+
+```mermaid
+flowchart LR
+  Editors["Whiteboard and doc editors"] --> Stores["Autosave stores"]
+  Stores --> API["API routes"]
+  API --> Guard["guardBoard: who may do what"]
+  Guard --> DB[("Neon Postgres")]
+  API --> Limit["Daily AI limits"] --> Gemini
+  Public["/s/… public link"] --> Read["View-only content"] --> DB
+```
+
+| Where                                       | What                                                         |
+| ------------------------------------------- | ------------------------------------------------------------ |
+| `app/api`                                   | Routes. Each one starts with `guardBoard` or `getLocalUser`. |
+| `lib/getBoardAccess.ts`                     | The only place that decides who can open or edit a board.    |
+| `lib/autoSaver.ts`, `lib/versionedSaver.ts` | Autosave, retries and conflicts, for both editors.           |
+| `lib/aiLimit.ts`                            | AI limits per person and for the whole app.                  |
+| `db/schema.ts`, `drizzle/`                  | Tables and migrations.                                       |
+
+## Decisions worth explaining
+
+**Saving never overwrites someone else's work.** Every save names the version it started from, and the database only accepts it if that is still the newest. Otherwise the person chooses a copy. A lost reply isn't mistaken for a conflict, because each save also carries the id of the editing session.
+
+**AI limits hold under parallel requests.** Checking and counting happen in one SQL statement. Reading the count first and adding to it afterwards would let requests sent together all pass. A request that fails before producing anything is given back.
+
+**AI text is separate until a person accepts it.** A draft is its own node inside the doc. Viewers and public links never receive drafts: they are removed on the server, not hidden in the browser.
+
+**No access looks like no board.** Both answer 404, so board ids can't be probed. Invitations match only an email address that Clerk has verified.
+
+**Accounts are recognised by Clerk's id, not by email,** so changing an email address keeps the boards.
+
+## Run it
+
+You need Node 20.9 or newer, and free accounts with [Neon](https://neon.tech), [Clerk](https://clerk.com) and [Google AI Studio](https://aistudio.google.com).
+
+```bash
+npm install
+cp .env.example .env   # then fill it in
+npm run db:migrate
+npm run dev
+```
+
+## Checks
+
+| Command                             | What it does                                                                              |
+| ----------------------------------- | ----------------------------------------------------------------------------------------- |
+| `npm run typecheck`                 | TypeScript                                                                                |
+| `npm run lint`                      | ESLint                                                                                    |
+| `npm test`                          | Routes and logic, against an in-memory Postgres built from the real migrations            |
+| `npm run build && npm run test:e2e` | What a visitor sees, in a real browser. Run `npx playwright install chromium` once first. |
+
+None of them needs an account or a key, so GitHub Actions runs them all on every pull request.
+
+The route tests call each board route as owner, editor, viewer, stranger and signed out.
+
+## Deploy to Vercel
+
+1. Add the variables from `.env.example` to the project.
+2. Run `npm run db:migrate` with the production `DATABASE_URL` before deploying code that needs a new migration.
+3. In Clerk, turn off "Allow users to delete their accounts". Settings has its own button, which also deletes the boards.
+4. For the demo button, make a board, turn on its public link, and set `DEMO_SHARE_TOKEN` to the part after `/s/`.

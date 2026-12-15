@@ -2,8 +2,9 @@ import { ClerkProvider } from "@clerk/nextjs";
 import "./globals.css";
 import type { Metadata } from "next";
 import Provider from "./provider";
-import { Inter, Raleway, Nunito_Sans } from "next/font/google";
+import { Inter, Nunito_Sans } from "next/font/google";
 import { clerkTheme } from "@/lib/clerkAppearance";
+import { SITE_DESCRIPTION, SITE_NAME, SITE_TITLE, SITE_URL } from "@/lib/site";
 import { cn } from "@/lib/utils";
 import { ThemeProvider } from "@/components/theme-provider";
 import { Toaster } from "@/components/ui/toast";
@@ -16,13 +17,12 @@ const nunitoSansHeading = Nunito_Sans({
 const inter = Inter({ subsets: ["latin"], variable: "--font-sans" });
 
 export const metadata: Metadata = {
-  title: {
-    default: "Inkline — the whiteboard that thinks alongside you",
-    template: "%s · Inkline",
-  },
-  description:
-    "Inkline is an infinite, agentic whiteboard. Sketch an idea, then hand it to an agent that turns rough strokes and plain language into clean diagrams, flows, and specs.",
-  applicationName: "Inkline",
+  metadataBase: new URL(SITE_URL),
+  title: { default: SITE_TITLE, template: `%s · ${SITE_NAME}` },
+  description: SITE_DESCRIPTION,
+  applicationName: SITE_NAME,
+  openGraph: { siteName: SITE_NAME, type: "website" },
+  twitter: { card: "summary_large_image" },
 };
 
 const isClerkConfigured =
