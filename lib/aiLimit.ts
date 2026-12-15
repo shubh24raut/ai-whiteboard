@@ -15,7 +15,7 @@ export const USER_DAILY_LIMIT = limitFrom(process.env.AI_DAILY_LIMIT_USER, 20);
 export const APP_DAILY_LIMIT = limitFrom(process.env.AI_DAILY_LIMIT_APP, 200);
 
 const EVERYONE = "app";
-const keyFor = (userId: number) => `user:${userId}`;
+export const userUsageKey = (userId: number) => `user:${userId}`;
 const today = () => new Date().toISOString().slice(0, 10);
 
 /**
@@ -54,7 +54,7 @@ export async function takeAiRequest(
   | { code: AiLimitCode; refund?: undefined }
 > {
   const day = today();
-  const key = keyFor(userId);
+  const key = userUsageKey(userId);
 
   if (!(await take(key, day, USER_DAILY_LIMIT))) return { code: "limit" };
   if (!(await take(EVERYONE, day, APP_DAILY_LIMIT))) {
@@ -73,6 +73,8 @@ export async function getAiUsage(userId: number) {
   const [row] = await db
     .select({ count: aiUsage.count })
     .from(aiUsage)
-    .where(and(eq(aiUsage.key, keyFor(userId)), eq(aiUsage.day, today())));
+    .where(
+      and(eq(aiUsage.key, userUsageKey(userId)), eq(aiUsage.day, today())),
+    );
   return row?.count ?? 0;
 }

@@ -1,4 +1,30 @@
 /**
+ * Clerk's colours for every widget, set on <ClerkProvider>. They point at our
+ * theme variables, so the account menu and profile follow light and dark.
+ */
+export const clerkTheme = {
+  variables: {
+    borderRadius: "0.625rem",
+    colorBackground: "var(--card)",
+    colorForeground: "var(--card-foreground)",
+    colorPrimary: "var(--primary)",
+    colorPrimaryForeground: "var(--primary-foreground)",
+    colorMuted: "var(--muted)",
+    colorMutedForeground: "var(--muted-foreground)",
+    colorInput: "var(--background)",
+    colorInputForeground: "var(--foreground)",
+    colorNeutral: "var(--foreground)",
+    colorDanger: "var(--destructive)",
+    colorRing: "var(--ring)",
+  },
+  elements: {
+    // Clerk's own "Delete account" only removes the login and would leave the
+    // boards behind. Settings has one that removes everything.
+    profileSection__danger: { display: "none" },
+  },
+} as const;
+
+/**
  * Maps Clerk's <SignIn /> / <SignUp /> widgets onto our shadcn theme tokens.
  * Because everything here references CSS variables that flip with `.dark`,
  * the widget follows the app theme automatically — no baseTheme needed.

@@ -3,6 +3,7 @@ import "./globals.css";
 import type { Metadata } from "next";
 import Provider from "./provider";
 import { Inter, Raleway, Nunito_Sans } from "next/font/google";
+import { clerkTheme } from "@/lib/clerkAppearance";
 import { cn } from "@/lib/utils";
 import { ThemeProvider } from "@/components/theme-provider";
 import { Toaster } from "@/components/ui/toast";
@@ -57,5 +58,5 @@ export default function RootLayout({
     return tree;
   }
 
-  return <ClerkProvider>{tree}</ClerkProvider>;
+  return <ClerkProvider appearance={clerkTheme}>{tree}</ClerkProvider>;
 }
