@@ -9,7 +9,13 @@ import { Textarea } from "@/components/ui/textarea";
 import { AiPanelShell } from "@/components/custom/AiPanelShell";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 
-import { AI_TOOLS, buildAiPrompt, type AiToolId } from "@/lib/aiPrompts";
+import {
+  AI_ERROR_TEXT,
+  aiErrorCode,
+  MAX_AI_REQUEST_LENGTH,
+  type AiErrorCode,
+} from "@/lib/aiErrors";
+import { AI_TOOLS, type AiToolId } from "@/lib/aiPrompts";
 import axios from "axios";
 
 type Props = {
@@ -49,6 +55,7 @@ export function AiSidebar({ open, onClose, excalidrawApi }: Props) {
   const [toolId, setToolId] = React.useState<AiToolId | null>(AI_TOOLS[0].id);
   const [prompt, setPrompt] = React.useState("");
   const [isLoading, setIsLoading] = React.useState(false);
+  const [error, setError] = React.useState<AiErrorCode | null>(null);
 
   // Real ids of the placeholder elements currently on the canvas.
   // convertToExcalidrawElements assigns its own ids, so we can't rely on
@@ -317,9 +324,7 @@ export function AiSidebar({ open, onClose, excalidrawApi }: Props) {
           nodes as Parameters<typeof convertToExcalidrawElements>[0],
         );
       } catch (err) {
-        console.error("Could not convert AI scene:", err);
-        removePlaceholder();
-        return;
+        throw err;
       }
     }
 
@@ -331,33 +336,26 @@ export function AiSidebar({ open, onClose, excalidrawApi }: Props) {
   };
 
   const generateClickEvent = async () => {
-    if (!prompt.trim() || !excalidrawApi) return;
+    if (isLoading || !prompt.trim() || !excalidrawApi) return;
 
     setIsLoading(true);
+    setError(null);
     // one drop position, shared by the placeholder and the real diagram
     const pos = getDropPosition();
     await addAiPlaceholder(pos);
 
     try {
-      const currentAiTool = AI_TOOLS.find((t) => t.id === toolId);
-      const res = await axios.post<{
-        success: boolean;
-        diagramResult: DiagramResult;
-      }>("/api/ai/generate", {
-        userInput: prompt,
-        type: currentAiTool?.name,
-        systemPrompt: currentAiTool?.prompt,
-      });
-
-      const result = res.data?.diagramResult;
-      if (!result?.elements?.length) {
-        removePlaceholder();
-        return;
-      }
-      await renderDiagram(result, pos);
+      const res = await axios.post<{ diagramResult: DiagramResult }>(
+        "/api/ai/generate",
+        { prompt, toolId },
+      );
+      await renderDiagram(res.data.diagramResult, pos);
     } catch (err) {
       console.error("AI generate failed:", err);
       removePlaceholder();
+      const response = axios.isAxiosError(err) ? err.response : undefined;
+      const offline = axios.isAxiosError(err) && !response;
+      setError(offline ? "offline" : aiErrorCode(response?.data));
     } finally {
       setIsLoading(false);
     }
@@ -428,6 +426,8 @@ export function AiSidebar({ open, onClose, excalidrawApi }: Props) {
 
         <Textarea
           value={prompt}
+          aria-label="Describe your idea"
+          maxLength={MAX_AI_REQUEST_LENGTH}
           onChange={(e) => setPrompt(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === "Enter" && !e.shiftKey) {
@@ -441,6 +441,14 @@ export function AiSidebar({ open, onClose, excalidrawApi }: Props) {
           // and scroll instead so long prompts don't blow out the sidebar
           className="mt-2 max-h-40 resize-none overflow-y-auto field-sizing-fixed"
         />
+
+        <div role="alert">
+          {error && (
+            <p className="mt-3 rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">
+              {AI_ERROR_TEXT[error]}
+            </p>
+          )}
+        </div>
 
         <div className="mt-3 flex items-center justify-between gap-2">
           {tool ? (

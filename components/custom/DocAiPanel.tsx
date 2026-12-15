@@ -8,11 +8,8 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import {
-  DOC_TYPES,
-  MAX_DOC_PROMPT_LENGTH,
-  type DocTypeId,
-} from "@/lib/docPrompts";
+import { MAX_AI_REQUEST_LENGTH } from "@/lib/aiErrors";
+import { DOC_TYPES, type DocTypeId } from "@/lib/docPrompts";
 import { cn } from "@/lib/utils";
 
 export type DocAiRequest = {
@@ -122,7 +119,7 @@ export function DocAiPanel({
             id="doc-ai-prompt"
             ref={promptRef}
             value={prompt}
-            maxLength={MAX_DOC_PROMPT_LENGTH}
+            maxLength={MAX_AI_REQUEST_LENGTH}
             onChange={(e) => setPrompt(e.target.value)}
             onKeyDown={(e) => {
               if (

@@ -1,8 +1,9 @@
 import "server-only";
-import { currentUser } from "@clerk/nextjs/server";
 import { NextResponse } from "next/server";
 
+import type { User } from "@/db";
 import { getBoard } from "@/lib/getBoard";
+import { getLocalUser } from "@/lib/getLocalUser";
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -10,7 +11,9 @@ const UUID_RE =
 /** Auth + ownership guard for every route that reads or writes a board. */
 export async function guardBoard(
   projectId: unknown,
-): Promise<{ projectId: string; error?: undefined } | { error: NextResponse }> {
+): Promise<
+  { projectId: string; user: User; error?: undefined } | { error: NextResponse }
+> {
   if (typeof projectId !== "string" || !UUID_RE.test(projectId)) {
     return {
       error: NextResponse.json(
@@ -20,7 +23,7 @@ export async function guardBoard(
     };
   }
 
-  const user = await currentUser();
+  const user = await getLocalUser();
   if (!user) {
     return {
       error: NextResponse.json({ message: "Unauthorized" }, { status: 401 }),
@@ -35,5 +38,5 @@ export async function guardBoard(
     };
   }
 
-  return { projectId };
+  return { projectId, user };
 }

@@ -1,9 +1,9 @@
 import "server-only";
 import { cache } from "react";
-import { currentUser } from "@clerk/nextjs/server";
 import { desc, eq } from "drizzle-orm";
 
-import { boards, canvasData, db, docData, users, type Board } from "@/db";
+import { boards, canvasData, db, docData, type Board } from "@/db";
+import { getLocalUser } from "@/lib/getLocalUser";
 
 export type BoardListItem = Board & {
   thumbnail: string | null;
@@ -16,19 +16,8 @@ export type BoardListItem = Board & {
  * `cache()` dedupes the query across a single request (layout + page).
  */
 export const getUserBoards = cache(async (): Promise<BoardListItem[]> => {
-  const user = await currentUser();
+  const user = await getLocalUser();
   if (!user) return [];
-
-  const email =
-    user.emailAddresses.find((e) => e.id === user.primaryEmailAddressId)
-      ?.emailAddress ?? user.emailAddresses[0]?.emailAddress;
-
-  const [localUser] = await db
-    .select()
-    .from(users)
-    .where(eq(users.email, email ?? ""));
-
-  if (!localUser) return [];
 
   return db
     .select({
@@ -43,6 +32,6 @@ export const getUserBoards = cache(async (): Promise<BoardListItem[]> => {
     .from(boards)
     .leftJoin(canvasData, eq(canvasData.projectId, boards.projectId))
     .leftJoin(docData, eq(docData.projectId, boards.projectId))
-    .where(eq(boards.userId, localUser.id))
+    .where(eq(boards.userId, user.id))
     .orderBy(desc(boards.createdAt));
 });

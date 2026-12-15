@@ -1,8 +1,6 @@
 import type { LucideIcon } from "lucide-react";
 import { CalendarRange, ClipboardList, FileCode, FileText } from "lucide-react";
 
-export const MAX_DOC_PROMPT_LENGTH = 4000;
-
 export type DocTypeId = "brief" | "notes" | "spec" | "plan";
 
 export type DocType = {

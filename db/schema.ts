@@ -1,8 +1,10 @@
 import {
   boolean,
+  date,
   integer,
   jsonb,
   pgTable,
+  primaryKey,
   serial,
   text,
   timestamp,
@@ -11,6 +13,8 @@ import {
 
 export const users = pgTable("users", {
   id: serial("id").primaryKey(),
+  // Null only for accounts from before this column existed, until they sign in.
+  clerkId: text("clerk_id").unique(),
   name: text("name"),
   email: text("email").notNull().unique(),
   credits: integer("credits").default(3),
@@ -60,6 +64,17 @@ export const docData = pgTable("doc_data", {
   savedBy: varchar("saved_by"),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
+
+/** AI requests counted per day, for each person ("user:1") and for the app ("app"). */
+export const aiUsage = pgTable(
+  "ai_usage",
+  {
+    key: text("key").notNull(),
+    day: date("day", { mode: "string" }).notNull(),
+    count: integer("count").notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.key, table.day] })],
+);
 
 export type User = typeof users.$inferSelect;
 export type NewUser = typeof users.$inferInsert;

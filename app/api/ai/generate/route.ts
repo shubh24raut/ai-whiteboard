@@ -1,8 +1,13 @@
 import { GoogleGenAI, Type } from "@google/genai";
-import { currentUser } from "@clerk/nextjs/server";
 import { NextRequest, NextResponse } from "next/server";
 
+import { MAX_AI_REQUEST_LENGTH, type AiErrorCode } from "@/lib/aiErrors";
+import { takeAiRequest } from "@/lib/aiLimit";
 import { AI_DEFAULT_PROMPT, AI_TOOLS } from "@/lib/aiPrompts";
+import { getLocalUser } from "@/lib/getLocalUser";
+
+// A large diagram can take a while to come back.
+export const maxDuration = 120;
 
 // Primary model, then fallbacks tried in order when one is overloaded (503).
 // Only 3.x models — new API keys can't call the 2.5 line anymore.
@@ -105,53 +110,41 @@ const responseSchema = {
   propertyOrdering: ["title", "elements", "connections"],
 };
 
-type Body = {
-  userInput?: unknown;
-  type?: unknown;
-  systemPrompt?: unknown;
-};
+const fail = (code: AiErrorCode, status: number) =>
+  NextResponse.json({ code }, { status });
 
 export async function POST(req: NextRequest) {
-  const user = await currentUser();
-  if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const user = await getLocalUser();
+  if (!user) return fail("failed", 401);
 
-  if (!process.env.GEMINI_API_KEY) {
-    return NextResponse.json(
-      { error: "GEMINI_API_KEY is not configured" },
-      { status: 500 },
-    );
-  }
-
-  let body: Body;
+  let body: { prompt?: unknown; toolId?: unknown };
   try {
     body = await req.json();
   } catch {
-    return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
+    return fail("failed", 400);
   }
 
-  const userInput =
-    typeof body.userInput === "string" ? body.userInput.trim() : "";
-  if (!userInput) {
-    return NextResponse.json(
-      { error: "`userInput` is required" },
-      { status: 400 },
-    );
+  const request = typeof body.prompt === "string" ? body.prompt.trim() : "";
+  if (!request || request.length > MAX_AI_REQUEST_LENGTH) {
+    return fail("failed", 400);
+  }
+  // Only known tools: the browser never supplies a system prompt. No tool at
+  // all is fine, and lets the model pick the form.
+  const tool = AI_TOOLS.find((t) => t.id === body.toolId);
+  if (body.toolId != null && !tool) return fail("failed", 400);
+
+  if (!process.env.GEMINI_API_KEY) {
+    console.error("GEMINI_API_KEY is not configured");
+    return fail("failed", 500);
   }
 
-  // Resolve the system prompt on the server so it can't be tampered with from
-  // the client. Fall back to whatever the client sent, then to the default.
-  const type = typeof body.type === "string" ? body.type : undefined;
-  const systemPrompt =
-    AI_TOOLS.find((t) => t.name === type)?.prompt ??
-    (typeof body.systemPrompt === "string" ? body.systemPrompt : undefined) ??
-    AI_DEFAULT_PROMPT;
+  const { code, refund } = await takeAiRequest(user.id);
+  if (code) return fail(code, 429);
 
-  const finalPrompt = `${systemPrompt} User Request : ${userInput}
+  const finalPrompt = `${tool?.prompt ?? AI_DEFAULT_PROMPT} User Request : ${request}
 CANVAS GENERATION RULES:
 
-Create a professional ${type ?? "diagram"}.
+Create a professional ${tool?.name ?? "diagram"}.
 Coordinate system starts from x=0 y=0.
 Every element must contain:
 - unique id
@@ -206,50 +199,22 @@ Do not include markdown.`;
       }
     }
 
-    if (raw === undefined) throw lastErr ?? new Error("All models failed");
+    if (!raw) throw lastErr ?? new Error("The model returned nothing");
 
-    if (!raw) {
-      return NextResponse.json(
-        { error: "The model returned an empty response" },
-        { status: 502 },
-      );
-    }
-
-    let parsed: unknown;
-    try {
-      parsed = JSON.parse(raw);
-    } catch {
-      return NextResponse.json(
-        { error: "The model did not return valid JSON" },
-        { status: 502 },
-      );
-    }
-
-    const diagramResult = parsed as {
+    const diagramResult = JSON.parse(raw) as {
       title?: string;
       elements?: unknown[];
       connections?: unknown[];
     };
-
-    if (
-      !Array.isArray(diagramResult.elements) ||
-      diagramResult.elements.length === 0
-    ) {
-      return NextResponse.json(
-        { error: "The model returned no drawable elements" },
-        { status: 502 },
-      );
+    if (!diagramResult.elements?.length) {
+      throw new Error("The model returned no drawable elements");
     }
     diagramResult.connections ??= [];
 
-    return NextResponse.json({ success: true, diagramResult });
+    return NextResponse.json({ diagramResult });
   } catch (err) {
     console.error("AI generate failed:", err);
-    const message =
-      err instanceof Error ? err.message : "Failed to generate the scene";
-    return NextResponse.json(
-      { error: "Failed to generate the scene", detail: message },
-      { status: 500 },
-    );
+    await refund();
+    return isTransient(err) ? fail("busy", 503) : fail("failed", 502);
   }
 }

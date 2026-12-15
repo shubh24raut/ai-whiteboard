@@ -6,8 +6,6 @@
  * the model as the system message. `prompt` is a complete, self-contained
  * senior-level brief — the only shared piece is `OUTPUT_CONTRACT`, spliced in
  * so the JSON rules stay identical across every tool.
- *
- * Use `buildAiPrompt(toolId, idea)` to get the final { system, user } pair.
  */
 
 import type { LucideIcon } from "lucide-react";
@@ -20,11 +18,7 @@ import {
 } from "lucide-react";
 
 export type AiToolId =
-  | "diagram"
-  | "flowchart"
-  | "architecture"
-  | "web"
-  | "mobile";
+  "diagram" | "flowchart" | "architecture" | "web" | "mobile";
 
 export type AiTool = {
   id: AiToolId;
@@ -182,15 +176,3 @@ Read the user's idea and pick the single most useful visual form for it, then bu
 When genuinely unsure, produce a labelled concept diagram.
 
 ${OUTPUT_CONTRACT}`;
-
-/**
- * Final prompt pair for the AI endpoint.
- * `toolId` is `null` when the user hasn't selected a tool.
- */
-export function buildAiPrompt(toolId: AiToolId | null, idea: string) {
-  const tool = AI_TOOLS.find((t) => t.id === toolId) ?? null;
-  return {
-    system: tool ? tool.prompt : AI_DEFAULT_PROMPT,
-    user: `User idea:\n${idea.trim()}`,
-  };
-}

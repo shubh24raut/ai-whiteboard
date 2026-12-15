@@ -3,13 +3,11 @@ import { eq } from "drizzle-orm";
 import { NextRequest, NextResponse } from "next/server";
 
 import { canvasData, db } from "@/db";
+import { MAX_AI_REQUEST_LENGTH } from "@/lib/aiErrors";
+import { takeAiRequest } from "@/lib/aiLimit";
 import { describeCanvas } from "@/lib/describeCanvas";
 import type { DocAiErrorCode, DocAiEvent } from "@/lib/docAi";
-import {
-  buildDocPrompt,
-  DOC_TYPES,
-  MAX_DOC_PROMPT_LENGTH,
-} from "@/lib/docPrompts";
+import { buildDocPrompt, DOC_TYPES } from "@/lib/docPrompts";
 import { guardBoard } from "@/lib/guardBoard";
 
 // A long draft can take a while to stream.
@@ -50,7 +48,7 @@ export async function POST(req: NextRequest) {
   // Only known document types: the browser never supplies a system prompt.
   const type = DOC_TYPES.find((t) => t.id === body.docType);
   const request = typeof body.prompt === "string" ? body.prompt.trim() : "";
-  if (!type || !request || request.length > MAX_DOC_PROMPT_LENGTH) {
+  if (!type || !request || request.length > MAX_AI_REQUEST_LENGTH) {
     return fail("failed", 400);
   }
   if (!process.env.GEMINI_API_KEY) {
@@ -67,6 +65,9 @@ export async function POST(req: NextRequest) {
     drawing = describeCanvas(canvas?.elements ?? []);
     if (!drawing) return fail("no-labels", 422);
   }
+
+  const { code, refund } = await takeAiRequest(guard.user.id);
+  if (code) return fail(code, 429);
 
   const { system, user } = buildDocPrompt(type, request, drawing);
   const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
@@ -107,6 +108,7 @@ export async function POST(req: NextRequest) {
     }
   }
   if (!started) {
+    await refund();
     console.error("AI doc failed:", lastError);
     return isBusy(lastError) ? fail("busy", 503) : fail("failed", 502);
   }

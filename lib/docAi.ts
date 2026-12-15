@@ -1,7 +1,7 @@
+import { AI_ERROR_TEXT, type AiErrorCode } from "@/lib/aiErrors";
 import type { DocTypeId } from "@/lib/docPrompts";
 
-export type DocAiErrorCode =
-  "busy" | "offline" | "unfinished" | "no-labels" | "failed";
+export type DocAiErrorCode = AiErrorCode | "unfinished" | "no-labels";
 
 /** One line of the /api/ai/doc response. */
 export type DocAiEvent =
@@ -16,9 +16,7 @@ export class DocAiError extends Error {
 }
 
 export const DOC_AI_ERROR_TEXT: Record<DocAiErrorCode, string> = {
-  busy: "The AI service is busy right now. Wait a moment, then try again.",
-  offline:
-    "Couldn't reach the AI service. Check your connection and try again.",
+  ...AI_ERROR_TEXT,
   unfinished:
     "The draft stopped before it was finished. You can keep or discard what arrived, or try again.",
   "no-labels":

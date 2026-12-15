@@ -1,5 +1,5 @@
-import { boards, db, users } from "@/db";
-import { currentUser } from "@clerk/nextjs/server";
+import { boards, db } from "@/db";
+import { getLocalUser } from "@/lib/getLocalUser";
 import { and, desc, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { NextRequest, NextResponse } from "next/server";
@@ -7,39 +7,12 @@ import { NextRequest, NextResponse } from "next/server";
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/**
- * Resolves the Clerk-authenticated request to a local `users` row.
- * Returns either the user or a ready-to-send error response.
- */
-async function getLocalUser() {
-  const user = await currentUser();
-  if (!user) {
-    return {
-      error: NextResponse.json({ message: "Unauthorized" }, { status: 401 }),
-    };
-  }
-
-  const email =
-    user.emailAddresses.find((e) => e.id === user.primaryEmailAddressId)
-      ?.emailAddress ?? user.emailAddresses[0]?.emailAddress;
-
-  const [localUser] = await db
-    .select()
-    .from(users)
-    .where(eq(users.email, email ?? ""));
-
-  if (!localUser) {
-    return {
-      error: NextResponse.json({ message: "User not found" }, { status: 404 }),
-    };
-  }
-
-  return { user: localUser };
-}
+const unauthorized = () =>
+  NextResponse.json({ message: "Unauthorized" }, { status: 401 });
 
 export async function POST(req: NextRequest) {
-  const { user, error } = await getLocalUser();
-  if (error) return error;
+  const user = await getLocalUser();
+  if (!user) return unauthorized();
 
   let body: { name?: unknown; projectId?: unknown };
   try {
@@ -67,7 +40,10 @@ export async function POST(req: NextRequest) {
   let projectId: string;
   if (body.projectId === undefined) {
     projectId = crypto.randomUUID();
-  } else if (typeof body.projectId === "string" && UUID_RE.test(body.projectId)) {
+  } else if (
+    typeof body.projectId === "string" &&
+    UUID_RE.test(body.projectId)
+  ) {
     projectId = body.projectId;
   } else {
     return NextResponse.json(
@@ -91,7 +67,8 @@ export async function POST(req: NextRequest) {
     );
   } catch (err) {
     // Unique violation on project_id (client sent a colliding id).
-    if ((err as { code?: string })?.code === "23505") {
+    const { cause } = err as { cause?: { code?: string } };
+    if (cause?.code === "23505") {
       return NextResponse.json(
         { message: "A board with that id already exists" },
         { status: 409 },
@@ -106,8 +83,8 @@ export async function POST(req: NextRequest) {
 }
 
 export async function GET(req: NextRequest) {
-  const { user, error } = await getLocalUser();
-  if (error) return error;
+  const user = await getLocalUser();
+  if (!user) return unauthorized();
 
   const projectId = req.nextUrl.searchParams.get("projectId");
 
@@ -143,8 +120,8 @@ export async function GET(req: NextRequest) {
 }
 
 export async function DELETE(req: NextRequest) {
-  const { user, error } = await getLocalUser();
-  if (error) return error;
+  const user = await getLocalUser();
+  if (!user) return unauthorized();
 
   const projectId = req.nextUrl.searchParams.get("projectId");
   if (!projectId || !UUID_RE.test(projectId)) {
