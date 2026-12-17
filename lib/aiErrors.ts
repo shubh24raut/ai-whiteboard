@@ -1,12 +1,15 @@
 export type AiLimitCode = "limit" | "app-limit";
 
 /** Problems any AI request can have, sent by the server as `{ code }`. */
-export type AiErrorCode = AiLimitCode | "busy" | "offline" | "failed";
+export type AiErrorCode =
+  AiLimitCode | "no-doc" | "busy" | "offline" | "failed";
 
 export const AI_ERROR_TEXT: Record<AiErrorCode, string> = {
   limit: "You've used all your AI requests for today. You get more tomorrow.",
   "app-limit":
     "Inkline has used all its AI requests for today. Try again tomorrow.",
+  "no-doc":
+    "This board's doc is empty. Write something in it first, or untick the doc.",
   busy: "The AI service is busy right now. Wait a moment, then try again.",
   offline:
     "Couldn't reach the AI service. Check your connection and try again.",

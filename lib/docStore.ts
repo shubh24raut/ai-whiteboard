@@ -4,6 +4,7 @@ import { getCanvasStore } from "@/lib/canvasStore";
 import { VersionedSaver } from "@/lib/versionedSaver";
 
 export type DocSnapshot = { title: string; content: JSONContent | null };
+/** `hasDrawing`: the whiteboard has text that a doc can be based on. */
 export type LoadedDoc = DocSnapshot & { hasDrawing: boolean };
 
 const SAVE_DELAY_MS = 1500;

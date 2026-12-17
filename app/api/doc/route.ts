@@ -31,7 +31,8 @@ export async function GET(req: NextRequest) {
     db.select().from(docData).where(eq(docData.projectId, projectId)),
     db
       .select({
-        shapes: sql<number>`jsonb_array_length(${canvasData.elements})`,
+        // AI reads the labels, so a drawing without any is no use to it.
+        hasText: sql<boolean>`jsonb_path_exists(${canvasData.elements}, '$[*] ? (@.type == "text" && !(@.isDeleted == true))')`,
       })
       .from(canvasData)
       .where(eq(canvasData.projectId, projectId)),
@@ -42,7 +43,7 @@ export async function GET(req: NextRequest) {
     title: doc?.title ?? "",
     content: doc?.content ?? null,
     version: doc?.version ?? 0,
-    hasDrawing: (canvas?.shapes ?? 0) > 0,
+    hasDrawing: canvas?.hasText ?? false,
   });
 }
 

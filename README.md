@@ -14,6 +14,7 @@ A whiteboard with a doc on the other side. Describe an idea, and AI draws the di
 - **Docs:** headings, checklists, tables and code. AI text streams in as a draft that you keep or discard. Docs download as Markdown.
 - **Sharing:** a view-only public link, or invitations by email to view or edit.
 - **Boards:** rename, archive, restore and delete.
+- **Each side can build on the other:** AI can draw a diagram from the board's doc, or write a doc from its whiteboard.
 - **Checkpoints:** save a version of a board, preview it, and restore the drawing, the doc or both. One is also kept each day a board changes, and one before every restore.
 - **Account:** deleting it removes every board, doc, invitation and AI request.
 

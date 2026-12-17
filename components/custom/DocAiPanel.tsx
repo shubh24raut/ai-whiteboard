@@ -44,9 +44,8 @@ export function DocAiPanel({
 }) {
   // Stays mounted while closed, so the request text survives.
   const [prompt, setPrompt] = React.useState(initial?.prompt ?? "");
-  const [useDrawing, setUseDrawing] = React.useState(
-    initial?.useDrawing ?? false,
-  );
+  const [drawingWanted, setDrawingWanted] = React.useState(true);
+  const useDrawing = hasDrawing && drawingWanted;
   const promptRef = React.useRef<HTMLTextAreaElement>(null);
 
   React.useEffect(() => {
@@ -56,7 +55,7 @@ export function DocAiPanel({
   if (!open) return null;
 
   const type = DOC_TYPES.find((t) => t.id === docType)!;
-  const canGenerate = !writing && !!prompt.trim();
+  const canGenerate = !writing && (useDrawing || !!prompt.trim());
 
   function generate() {
     if (canGenerate) onGenerate({ docType, prompt, useDrawing });
@@ -112,17 +111,21 @@ export function DocAiPanel({
               }
             }}
             rows={4}
-            placeholder={type.placeholder}
+            placeholder={
+              useDrawing
+                ? "Optional: what to write from the whiteboard. E.g. Only the checkout steps"
+                : type.placeholder
+            }
             className="mt-2 max-h-40 resize-none overflow-y-auto field-sizing-fixed"
           />
 
           {hasDrawing && (
             <Label className="mt-3 flex items-center gap-2.5 font-normal max-md:min-h-11">
               <Checkbox
-                checked={useDrawing}
-                onCheckedChange={(checked) => setUseDrawing(checked)}
+                checked={drawingWanted}
+                onCheckedChange={setDrawingWanted}
               />
-              Use what&apos;s on the whiteboard
+              Use this board&apos;s whiteboard
             </Label>
           )}
 

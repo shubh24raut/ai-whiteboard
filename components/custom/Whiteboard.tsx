@@ -14,6 +14,7 @@ import { ConflictBanner } from "@/components/custom/ConflictBanner";
 import { LoadError } from "@/components/custom/LoadError";
 import { useBoardLists } from "@/hooks/use-board-lists";
 import { getCanvasStore, type CanvasScene } from "@/lib/canvasStore";
+import { getDocStore } from "@/lib/docStore";
 
 // Excalidraw accesses `window` on import, so it can't be server-rendered.
 const Excalidraw = dynamic(
@@ -51,6 +52,7 @@ function Whiteboard({ projectId }: { projectId: string }) {
     CanvasScene,
     "elements" | "files"
   > | null>(null);
+  const [hasDoc, setHasDoc] = useState(false);
   const getVersion = useRef<GetSceneVersion | null>(null);
   const lastVersion = useRef<number | null>(null);
 
@@ -61,6 +63,8 @@ function Whiteboard({ projectId }: { projectId: string }) {
 
     (async () => {
       const { getSceneVersion } = await import("@excalidraw/excalidraw");
+      // Text just written in the doc view has to count for AI here.
+      await getDocStore(projectId).saver.flush();
       const stored = await store.load();
       if (cancelled) return;
 
@@ -69,6 +73,7 @@ function Whiteboard({ projectId }: { projectId: string }) {
       // Excalidraw fires onChange right after applying initialData; knowing
       // this version keeps that from being saved as a change.
       lastVersion.current = getSceneVersion(elements);
+      setHasDoc(stored.hasDoc ?? false);
       setScene({ elements, files: stored.files ?? {} });
       attachSaver(saver);
     })().catch((err) => {
@@ -82,7 +87,7 @@ function Whiteboard({ projectId }: { projectId: string }) {
       attachSaver(null);
       void saver.flush(); // don't wait for the pause when leaving the view
     };
-  }, [store, saver, attachSaver, attempt]);
+  }, [projectId, store, saver, attachSaver, attempt]);
 
   const handleCanvasChange = useCallback(
     (
@@ -130,6 +135,7 @@ function Whiteboard({ projectId }: { projectId: string }) {
 
         <AiSidebar
           projectId={projectId}
+          hasDoc={hasDoc}
           open={aiOpen}
           onClose={() => setAiOpen(false)}
           excalidrawApi={excalidrawApi}

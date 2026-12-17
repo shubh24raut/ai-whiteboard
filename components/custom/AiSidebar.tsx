@@ -5,6 +5,8 @@ import { ArrowUp, Loader2, Sparkles } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { AiPanelShell } from "@/components/custom/AiPanelShell";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
@@ -17,10 +19,13 @@ import {
 } from "@/lib/aiErrors";
 import { AI_TOOLS, type AiToolId } from "@/lib/aiPrompts";
 import { toElements, type DiagramResult } from "@/lib/diagram";
+import { getDocStore } from "@/lib/docStore";
 import axios from "axios";
 
 type Props = {
   projectId: string;
+  /** The board's doc has text that a diagram can be based on. */
+  hasDoc: boolean;
   open: boolean;
   onClose: () => void;
   excalidrawApi: ExcalidrawImperativeAPI | null;
@@ -37,9 +42,17 @@ const AI_PLACEHOLDER_IDS = {
   skeleton3: "ai-placeholder-skeleton-3",
 } as const;
 
-export function AiSidebar({ projectId, open, onClose, excalidrawApi }: Props) {
+export function AiSidebar({
+  projectId,
+  hasDoc,
+  open,
+  onClose,
+  excalidrawApi,
+}: Props) {
   const [toolId, setToolId] = React.useState<AiToolId | null>(AI_TOOLS[0].id);
   const [prompt, setPrompt] = React.useState("");
+  const [docWanted, setDocWanted] = React.useState(true);
+  const useDoc = hasDoc && docWanted;
   const [isLoading, setIsLoading] = React.useState(false);
   const [error, setError] = React.useState<AiErrorCode | null>(null);
 
@@ -196,8 +209,10 @@ export function AiSidebar({ projectId, open, onClose, excalidrawApi }: Props) {
     excalidrawApi.scrollToContent(scene, { fitToContent: true, animate: true });
   };
 
+  const canGenerate = !isLoading && (useDoc || !!prompt.trim());
+
   const generateClickEvent = async () => {
-    if (isLoading || !prompt.trim() || !excalidrawApi) return;
+    if (!canGenerate || !excalidrawApi) return;
 
     setIsLoading(true);
     setError(null);
@@ -206,9 +221,10 @@ export function AiSidebar({ projectId, open, onClose, excalidrawApi }: Props) {
     await addAiPlaceholder(pos);
 
     try {
+      if (useDoc) await getDocStore(projectId).saver.flush();
       const res = await axios.post<{ diagramResult: DiagramResult }>(
         "/api/ai/generate",
-        { prompt, toolId, projectId },
+        { prompt, toolId, projectId, useDoc },
       );
       await renderDiagram(res.data.diagramResult, pos);
     } catch (err) {
@@ -297,11 +313,22 @@ export function AiSidebar({ projectId, open, onClose, excalidrawApi }: Props) {
             }
           }}
           rows={4}
-          placeholder="E.g. Create a customer onboarding flow with signup, email verification and subscription decision…"
+          placeholder={
+            useDoc
+              ? "Optional: what to show from the doc. E.g. Only the checkout steps"
+              : "E.g. Create a customer onboarding flow with signup, email verification and subscription decision…"
+          }
           // the base Textarea grows with content (field-sizing-content) — cap it
           // and scroll instead so long prompts don't blow out the sidebar
           className="mt-2 max-h-40 resize-none overflow-y-auto field-sizing-fixed"
         />
+
+        {hasDoc && (
+          <Label className="mt-3 flex items-center gap-2.5 font-normal max-md:min-h-11">
+            <Checkbox checked={docWanted} onCheckedChange={setDocWanted} />
+            Use this board&apos;s doc
+          </Label>
+        )}
 
         <div role="alert">
           {error && (
@@ -323,7 +350,7 @@ export function AiSidebar({ projectId, open, onClose, excalidrawApi }: Props) {
             size="sm"
             onClick={generateClickEvent}
             className="shrink-0 gap-1.5"
-            disabled={isLoading || !prompt.trim()}
+            disabled={!canGenerate}
           >
             {isLoading ? (
               <>

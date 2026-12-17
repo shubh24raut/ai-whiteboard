@@ -44,7 +44,10 @@ export class CanvasStore {
     return Object.fromEntries(await Promise.all(entries));
   }
 
-  async load(): Promise<Pick<CanvasScene, "elements" | "files">> {
+  /** `hasDoc` is missing when unsaved changes in this tab are opened again. */
+  async load(): Promise<
+    Pick<CanvasScene, "elements" | "files"> & { hasDoc?: boolean }
+  > {
     // A save from a moment ago may still be on its way.
     await this.saver.flush();
     if (this.saver.pending) return this.saver.pending;

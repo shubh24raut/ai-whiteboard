@@ -34,7 +34,11 @@ export async function POST(req: NextRequest) {
 
   // Only known document types: the browser never supplies a system prompt.
   const type = DOC_TYPES.find((t) => t.id === body.docType);
-  const request = typeof body.prompt === "string" ? body.prompt.trim() : "";
+  // With the whiteboard as the source, there is no need to say more.
+  const useDrawing = body.useDrawing === true;
+  const request =
+    (typeof body.prompt === "string" ? body.prompt.trim() : "") ||
+    (useDrawing ? "Write about what this board's drawing shows." : "");
   if (!type || !request || request.length > MAX_AI_REQUEST_LENGTH) {
     return fail("failed", 400);
   }
@@ -44,7 +48,7 @@ export async function POST(req: NextRequest) {
   }
 
   let drawing: string | null = null;
-  if (body.useDrawing === true) {
+  if (useDrawing) {
     const [canvas] = await db
       .select({ elements: canvasData.elements })
       .from(canvasData)

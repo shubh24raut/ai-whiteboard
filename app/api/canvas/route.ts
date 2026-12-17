@@ -1,4 +1,4 @@
-import { canvasData, db } from "@/db";
+import { canvasData, db, docData } from "@/db";
 import { dailyCheckpoint } from "@/lib/checkpoints";
 import { guardBoard } from "@/lib/guardBoard";
 import { and, eq } from "drizzle-orm";
@@ -110,15 +110,19 @@ export async function GET(req: NextRequest) {
   if (guard.error) return guard.error;
   const { projectId } = guard;
 
-  const [canvas] = await db
-    .select()
-    .from(canvasData)
-    .where(eq(canvasData.projectId, projectId));
+  const [[canvas], [doc]] = await Promise.all([
+    db.select().from(canvasData).where(eq(canvasData.projectId, projectId)),
+    db
+      .select({ hasContent: docData.hasContent })
+      .from(docData)
+      .where(eq(docData.projectId, projectId)),
+  ]);
 
   // Nothing saved yet → an empty scene at version 0, not a 404.
   return NextResponse.json({
     elements: canvas?.elements ?? [],
     files: canvas?.files ?? {},
     version: canvas?.version ?? 0,
+    hasDoc: doc?.hasContent ?? false,
   });
 }

@@ -23,6 +23,9 @@ const { POST: diagram } = await import("@/app/api/ai/generate/route");
 const { POST: doc } = await import("@/app/api/ai/doc/route");
 const { POST: createBoard, DELETE: deleteBoard } =
   await import("@/app/api/boards/route");
+const { GET: readCanvas, POST: saveCanvas } =
+  await import("@/app/api/canvas/route");
+const { GET: readDoc, POST: saveDoc } = await import("@/app/api/doc/route");
 const { getAiHistory } = await import("@/lib/getAiHistory");
 const { getAiUsage, takeAiRequest } = await import("@/lib/aiLimit");
 
@@ -167,4 +170,63 @@ test("a diagram for someone else's board is refused and not charged", async () =
   expect(gemini.stream).not.toHaveBeenCalled();
   expect(await used()).toBe(0);
   expect(await getAiHistory()).toEqual([]);
+});
+
+test("a diagram can be based on the board's doc", async () => {
+  const ana = (await getLocalUser())!;
+  await db.insert(boards).values({ name: "B", projectId, userId: ana.id });
+  const request = { projectId, useDoc: true, toolId: "flowchart" };
+
+  // Nothing written yet: refused before it costs anything.
+  const empty = await call(diagram, "POST", request);
+  expect(empty).toMatchObject({ status: 422, body: { code: "no-doc" } });
+  const noBoard = await call(diagram, "POST", { prompt: "x", useDoc: true });
+  expect(noBoard.status).toBe(400);
+  expect(await used()).toBe(0);
+  const read = () => call(readCanvas, "GET", { projectId });
+  expect((await read()).body.hasDoc).toBe(false);
+
+  const text = { type: "text", text: "Bake the bread" };
+  await call(saveDoc, "POST", {
+    ...{ projectId, title: "Bakery", version: 0, savedBy: "tab" },
+    content: { type: "doc", content: [{ type: "paragraph", content: [text] }] },
+  });
+  expect((await read()).body.hasDoc).toBe(true);
+
+  // No request text needed.
+  expect((await call(diagram, "POST", request)).status).toBe(200);
+  const sent = () => JSON.stringify(gemini.stream.mock.lastCall);
+  expect(sent()).toContain("# Bakery\\nBake the bread");
+  await call(diagram, "POST", { projectId, prompt: "x" });
+  expect(sent()).not.toContain("Bakery");
+
+  signIn("bo");
+  expect((await call(diagram, "POST", request)).status).toBe(404);
+});
+
+test("a doc can be based on the board's drawing", async () => {
+  const ana = (await getLocalUser())!;
+  await db.insert(boards).values({ name: "B", projectId, userId: ana.id });
+  const request = { projectId, useDrawing: true, docType: "brief" };
+  const hasDrawing = async () =>
+    (await call(readDoc, "GET", { projectId })).body.hasDrawing;
+  const draw = (version: number, elements: object[]) =>
+    call(saveCanvas, "POST", { projectId, elements, version, savedBy: "tab" });
+
+  expect(await hasDrawing()).toBe(false);
+  // Shapes without words, or with deleted ones, give AI nothing to read.
+  const label = { id: "t", type: "text", x: 0, y: 0, text: "Bake the bread" };
+  await draw(0, [
+    { id: "a", type: "ellipse" },
+    { ...label, isDeleted: true },
+  ]);
+  expect(await hasDrawing()).toBe(false);
+  await draw(1, [label]);
+  expect(await hasDrawing()).toBe(true);
+
+  // No request text needed.
+  expect((await call(doc, "POST", request)).status).toBe(200);
+  expect(JSON.stringify(gemini.stream.mock.lastCall)).toContain("- Bake the");
+  const nothing = { projectId, docType: "brief" };
+  expect((await call(doc, "POST", nothing)).status).toBe(400);
 });
