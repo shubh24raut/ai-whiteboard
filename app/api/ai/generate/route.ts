@@ -10,8 +10,10 @@ import {
   diagramProblems,
   parseDiagram,
 } from "@/lib/ai/diagramAnswer";
+import { latestPart } from "@/lib/ai/latestPart";
 import { AI_DEFAULT_PROMPT, AI_TOOLS } from "@/lib/aiPrompts";
 import { describeDoc } from "@/lib/describeDoc";
+import type { DiagramAiEvent, DiagramStage } from "@/lib/diagramAi";
 import { getLocalUser } from "@/lib/getLocalUser";
 import { guardBoard } from "@/lib/guardBoard";
 
@@ -110,36 +112,72 @@ Put the nodes in "elements" and the edges in "connections".
 Every connection needs "from" and "to" set to real element ids, plus a short "label".
 Do not include markdown.`;
 
-  try {
-    const job = tool?.job ?? "diagram";
-    const { value: diagramResult, model } = await askForValue(
-      job,
-      { prompt: finalPrompt, schema: DIAGRAM_SCHEMA, temperature: 0.3 },
-      (text) => parseDiagram(text, job),
-      {
-        signal: req.signal,
-        problems: (diagram) => diagramProblems(diagram, job),
-      },
-    );
+  const job = tool?.job ?? "diagram";
+  const encoder = new TextEncoder();
+  const stopped = new AbortController(); // the person left or pressed Stop
+  const signal = AbortSignal.any([req.signal, stopped.signal]);
 
-    const [{ id: requestId }] = await db
-      .insert(aiRequests)
-      .values({
-        userId: user.id,
-        kind: tool?.name ?? "Diagram",
-        prompt: request,
-        projectId,
-      })
-      .returning({ id: aiRequests.id });
-    return NextResponse.json({
-      diagramResult,
-      requestId,
-      model: model.name,
-    });
-  } catch (err) {
-    if (req.signal.aborted) return fail("failed", 499); // cancelled
-    console.error("AI generate failed:", err);
-    await refund();
-    return isBusy(err) ? fail("busy", 503) : fail("failed", 502);
-  }
+  // One JSON event per line: what the AI is doing, then the diagram or an error.
+  const stream = new ReadableStream<Uint8Array>({
+    async start(controller) {
+      const send = (event: DiagramAiEvent) => {
+        if (signal.aborted) return;
+        controller.enqueue(encoder.encode(`${JSON.stringify(event)}\n`));
+      };
+      const sendStage = (stage: DiagramStage) =>
+        send({ type: "stage", ...stage });
+
+      try {
+        let models = 0;
+        let latest = "";
+        const { value: diagramResult, model } = await askForValue(
+          job,
+          { prompt: finalPrompt, schema: DIAGRAM_SCHEMA, temperature: 0.3 },
+          (text) => {
+            sendStage({ stage: "checking" });
+            return parseDiagram(text, job);
+          },
+          {
+            signal,
+            problems: (diagram) => diagramProblems(diagram, job),
+            onModel: () => {
+              const first = doc ? "reading" : "thinking";
+              sendStage({ stage: models++ ? "switching" : first });
+            },
+            onText: (text) => {
+              const part = latestPart(text);
+              if (!part || !("label" in part) || part.label === latest) return;
+              latest = part.label;
+              sendStage(part);
+            },
+          },
+        );
+        const [{ id: requestId }] = await db
+          .insert(aiRequests)
+          .values({
+            userId: user.id,
+            kind: tool?.name ?? "Diagram",
+            prompt: request,
+            projectId,
+          })
+          .returning({ id: aiRequests.id });
+        send({ type: "done", diagramResult, requestId, model: model.name });
+      } catch (err) {
+        if (signal.aborted) return;
+        console.error("AI generate failed:", err);
+        await refund();
+        send({ type: "error", code: isBusy(err) ? "busy" : "failed" });
+      }
+      if (!signal.aborted) controller.close();
+    },
+    cancel: () => stopped.abort(),
+  });
+
+  return new Response(stream, {
+    headers: {
+      "Content-Type": "application/x-ndjson; charset=utf-8",
+      "Cache-Control": "no-store",
+      "X-Accel-Buffering": "no",
+    },
+  });
 }

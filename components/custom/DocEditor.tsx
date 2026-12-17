@@ -29,11 +29,15 @@ import {
 import { downloadDoc } from "@/lib/downloadDoc";
 import { peekPendingDraft, takePendingDraft } from "@/lib/pendingDraft";
 import { checkReadable, docExtensions } from "@/lib/docExtensions";
+import { DOC_WAITING, docStatus, type AiStatusText } from "@/lib/aiStatus";
 import { DOC_TYPES, type DocTypeId } from "@/lib/docPrompts";
 import { getDocStore, type DocStore, type LoadedDoc } from "@/lib/docStore";
 
 const MAX_TITLE_LENGTH = 300; // same limit as /api/doc
-const PAINT_EVERY_MS = 100;
+const PAINT_EVERY_MS = 60;
+/** New text is spread out over about this long, so it flows. */
+const CATCH_UP_MS = 600;
+const STARTING: AiStatusText = { text: "Getting started…" };
 
 export function DocEditor({ projectId }: { projectId: string }) {
   const [store] = React.useState(() => getDocStore(projectId));
@@ -108,6 +112,9 @@ function LoadedEditor({
   );
   const [writingId, setWritingId] = React.useState<string | null>(null);
   const [aiError, setAiError] = React.useState<DocAiErrorCode | null>(null);
+  const [status, setStatus] = React.useState(STARTING);
+  const [waiting, setWaiting] = React.useState<string[]>([]);
+  const [madeBy, setMadeBy] = React.useState<string | null>(null);
   const [announcement, setAnnouncement] = React.useState("");
   const run = React.useRef<Run | null>(null);
   const failedDraft = React.useRef<string | null>(null);
@@ -203,37 +210,57 @@ function LoadedEditor({
     failedDraft.current = null;
 
     let markdown = "";
-    let painted = 0;
+    let painted = 0; // how much of it is on the page
     const current: Run = {
       id,
       controller,
       paint: (done) => {
-        painted = Date.now();
+        painted = markdown.length;
         // The draft was undone or deleted: nobody is waiting for the rest.
         if (!updateDraft(editor, id, markdown, done)) controller.abort();
       },
     };
     run.current = current;
     setWritingId(id);
+    setMadeBy(null);
+    setWaiting(DOC_WAITING[request.docType]);
+    setStatus(
+      request.useDrawing ? { text: "Reading your whiteboard…" } : STARTING,
+    );
     setAnnouncement("AI is writing.");
+
+    // The text arrives in jumps. Letting it flow in is easier to follow.
+    const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const flow = setInterval(() => {
+      const behind = markdown.length - painted;
+      if (behind <= 0) return;
+      const step = Math.ceil((behind * PAINT_EVERY_MS) / CATCH_UP_MS);
+      painted += still ? behind : Math.min(Math.max(step, 4), behind);
+      const text = markdown.slice(0, painted);
+      if (!updateDraft(editor, id, text, false)) controller.abort();
+    }, PAINT_EVERY_MS);
 
     let errorCode: DocAiErrorCode | null = null;
     try {
       // AI reads the stored drawing, so store the latest strokes first.
       if (request.useDrawing) await getCanvasStore(projectId).saver.flush();
-      await streamDoc(
+      const model = await streamDoc(
         { projectId, ...request },
         (text) => {
           markdown = text;
-          if (Date.now() - painted >= PAINT_EVERY_MS) current.paint(false);
+          const next = docStatus(text);
+          if (next) setStatus((s) => (s.text === next.text ? s : next));
         },
         controller.signal,
       );
+      setMadeBy(model);
     } catch (err) {
       if (!controller.signal.aborted) {
         errorCode = err instanceof DocAiError ? err.code : "failed";
         if (!(err instanceof DocAiError)) console.error("AI doc failed:", err);
       }
+    } finally {
+      clearInterval(flow);
     }
 
     if (run.current !== current) return; // the view was closed meanwhile
@@ -272,6 +299,8 @@ function LoadedEditor({
   const draftActions = React.useMemo(
     () => ({
       writingId,
+      status,
+      waiting,
       stop,
       keep: (id: string) => {
         const newTitle = keepDraft(editor, id, titleRef.current);
@@ -285,7 +314,7 @@ function LoadedEditor({
         editor.commands.focus();
       },
     }),
-    [writingId, stop, editor, changeTitle],
+    [writingId, status, waiting, stop, editor, changeTitle],
   );
 
   function openAi(type?: DocTypeId) {
@@ -386,7 +415,9 @@ function LoadedEditor({
           docType={docType}
           onDocTypeChange={setDocType}
           hasDrawing={doc.hasDrawing}
-          writing={!!writingId}
+          writing={writingId ? status : null}
+          waiting={waiting}
+          madeBy={madeBy}
           error={aiError && DOC_AI_ERROR_TEXT[aiError]}
           onGenerate={(request) => void generate(request)}
           onStop={stop}

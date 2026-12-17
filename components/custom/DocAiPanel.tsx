@@ -5,11 +5,13 @@ import { ArrowUp, Square } from "lucide-react";
 
 import { AiOptions } from "@/components/custom/AiOptions";
 import { AiPanelShell } from "@/components/custom/AiPanelShell";
+import { AiStatus } from "@/components/custom/AiStatus";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { MAX_AI_REQUEST_LENGTH } from "@/lib/aiErrors";
+import type { AiStatusText } from "@/lib/aiStatus";
 import { DOC_TYPES, type DocTypeId } from "@/lib/docPrompts";
 
 export type DocAiRequest = {
@@ -25,6 +27,8 @@ export function DocAiPanel({
   onDocTypeChange,
   hasDrawing,
   writing,
+  waiting,
+  madeBy,
   error,
   onGenerate,
   onStop,
@@ -35,7 +39,11 @@ export function DocAiPanel({
   docType: DocTypeId;
   onDocTypeChange: (id: DocTypeId) => void;
   hasDrawing: boolean;
-  writing: boolean;
+  /** What the draft being written is up to, if there is one. */
+  writing: AiStatusText | null;
+  waiting: string[];
+  /** Name of the model behind the latest draft. */
+  madeBy: string | null;
   error: string | null;
   onGenerate: (request: DocAiRequest) => void;
   onStop: () => void;
@@ -137,13 +145,20 @@ export function DocAiPanel({
             )}
           </div>
 
-          <div className="mt-3 flex justify-end">
+          <div className="mt-3 flex min-h-8 items-center justify-between gap-3">
+            {writing ? (
+              <AiStatus quiet status={writing} waiting={waiting} />
+            ) : (
+              <p className="truncate text-xs text-muted-foreground">
+                {madeBy && `Made with ${madeBy}`}
+              </p>
+            )}
             {writing ? (
               <Button
                 type="button"
                 size="sm"
                 variant="outline"
-                className="max-md:h-11"
+                className="shrink-0 max-md:h-11"
                 onClick={onStop}
               >
                 <Square />
@@ -153,7 +168,7 @@ export function DocAiPanel({
               <Button
                 type="submit"
                 size="sm"
-                className="max-md:h-11"
+                className="shrink-0 max-md:h-11"
                 disabled={!canGenerate}
               >
                 {error ? "Try again" : "Generate"}

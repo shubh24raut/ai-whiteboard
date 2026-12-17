@@ -8,13 +8,18 @@ import {
   ReactNodeViewRenderer,
   type NodeViewProps,
 } from "@tiptap/react";
-import { Check, Loader2, Square, Trash2 } from "lucide-react";
+import { Check, Sparkles, Square, Trash2 } from "lucide-react";
 
+import { AiStatus } from "@/components/custom/AiStatus";
 import { Button } from "@/components/ui/button";
+import type { AiStatusText } from "@/lib/aiStatus";
 
 export type AiDraftActions = {
   /** The draft being written right now, if any. */
   writingId: string | null;
+  /** How far that draft is. */
+  status: AiStatusText;
+  waiting: string[];
   stop: () => void;
   keep: (id: string) => void;
   discard: (id: string) => void;
@@ -38,13 +43,17 @@ function AiDraftView({ node }: NodeViewProps) {
       {actions && (
         <div
           contentEditable={false}
-          className="sticky bottom-3 mt-4 flex w-fit items-center gap-1 rounded-full border bg-background p-1 font-sans shadow-md select-none"
+          className="sticky bottom-3 mt-4 flex w-fit max-w-full items-center gap-1 rounded-full border bg-background p-1 font-sans shadow-md select-none"
         >
           {writing ? (
             <>
-              <span className="flex items-center gap-2 px-3 text-sm text-muted-foreground">
-                <Loader2 className="size-4 animate-spin" />
-                AI is writing
+              <span className="flex min-w-0 items-center gap-2 px-3">
+                <Sparkles className="size-4 shrink-0 animate-pulse text-indigo-500 motion-reduce:animate-none" />
+                <AiStatus
+                  quiet
+                  status={actions.status}
+                  waiting={actions.waiting}
+                />
               </span>
               <Button
                 size="sm"

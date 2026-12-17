@@ -1,4 +1,5 @@
 import { AI_ERROR_TEXT, type AiErrorCode } from "@/lib/aiErrors";
+import { AiRequestError, streamEvents } from "@/lib/aiStream";
 import type { DocTypeId } from "@/lib/docPrompts";
 
 export type DocAiErrorCode = AiErrorCode | "unfinished" | "no-labels";
@@ -26,7 +27,8 @@ export const DOC_AI_ERROR_TEXT: Record<DocAiErrorCode, string> = {
 
 /**
  * Streams a draft, calling `onText` with all the Markdown so far each time more
- * arrives. Throws DocAiError on failure, and an AbortError when stopped.
+ * arrives. Returns the name of the model that wrote it. Throws DocAiError on
+ * failure, and an AbortError when stopped.
  */
 export async function streamDoc(
   request: {
@@ -37,46 +39,21 @@ export async function streamDoc(
   },
   onText: (markdown: string) => void,
   signal: AbortSignal,
-) {
-  const res = await fetch("/api/ai/doc", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(request),
-    signal,
-  }).catch((err) => {
-    if (signal.aborted) throw err;
-    throw new DocAiError("offline");
-  });
-
-  if (!res.ok || !res.body) {
-    const data = await res.json().catch(() => null);
-    const known = data?.code && data.code in DOC_AI_ERROR_TEXT;
-    throw new DocAiError(known ? data.code : "failed");
-  }
-
-  const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
-  let buffer = "";
+): Promise<string> {
   let markdown = "";
-  for (;;) {
-    const { value, done } = await reader.read().catch((err) => {
-      if (signal.aborted) throw err;
-      throw new DocAiError("unfinished");
-    });
-    if (done) throw new DocAiError("unfinished");
-
-    buffer += value;
-    const lines = buffer.split("\n");
-    buffer = lines.pop()!; // the last line may still be incomplete
-    let end: Exclude<DocAiEvent, { type: "text" }> | null = null;
-    for (const line of lines) {
-      if (!line) continue;
-      const event = JSON.parse(line) as DocAiEvent;
-      if (event.type === "text") markdown += event.text;
-      else end = event;
+  try {
+    const events = streamEvents<DocAiEvent>("/api/ai/doc", request, signal);
+    for await (const event of events) {
+      if (event.type === "done") return event.model;
+      if (event.type === "error") throw new DocAiError(event.code);
+      markdown += event.text;
+      onText(markdown);
     }
-    // Before ending: the last words often arrive together with "done".
-    onText(markdown);
-    if (end?.type === "error") throw new DocAiError(end.code);
-    if (end) return;
+    throw new DocAiError("unfinished"); // it just ended
+  } catch (err) {
+    if (!(err instanceof AiRequestError)) throw err;
+    if (err.code === "broken") throw new DocAiError("unfinished");
+    const known = Object.hasOwn(DOC_AI_ERROR_TEXT, err.code);
+    throw new DocAiError(known ? (err.code as DocAiErrorCode) : "failed");
   }
 }

@@ -2,6 +2,8 @@ import { beforeEach, expect, test, vi } from "vitest";
 
 import { aiRequests, aiUsage, boards, db } from "@/db";
 import { getLocalUser } from "@/lib/getLocalUser";
+import type { DiagramAiEvent } from "@/lib/diagramAi";
+
 import { call, signIn, signOut } from "./helpers";
 
 const gemini = vi.hoisted(() => {
@@ -52,6 +54,15 @@ beforeEach(async () => {
   signIn("ana");
 });
 
+/** What the browser gets: every event, with the last one picked out. */
+async function draw(body: Record<string, unknown>) {
+  const res = await call(diagram, "POST", body);
+  const lines = String(res.body).trim().split("\n");
+  const events = lines.map((line) => JSON.parse(line) as DiagramAiEvent);
+  const last = events.at(-1)!;
+  return { events, last, done: last.type === "done" ? last : null };
+}
+
 const used = async () => getAiUsage((await getLocalUser())!.id);
 
 test("signed out: no AI", async () => {
@@ -91,8 +102,9 @@ test("a person over the limit never reaches the AI service", async () => {
 
 test("a failed request isn't counted and leaks no details", async () => {
   gemini.stream.mockRejectedValue(new Error("key AIza-secret is invalid"));
-  const res = await call(diagram, "POST", { prompt: "x" });
-  expect(res).toEqual({ status: 502, body: { code: "failed" } });
+  const { events } = await draw({ prompt: "x" });
+  expect(events.at(-1)).toEqual({ type: "error", code: "failed" });
+  expect(JSON.stringify(events)).not.toContain("secret");
   expect(await used()).toBe(0);
 });
 
@@ -127,7 +139,7 @@ test("doc drafts count, and failures before the first word don't", async () => {
 });
 
 test("history is private and links only to the person's own board", async () => {
-  const { requestId } = (await call(diagram, "POST", { prompt: "shop" })).body;
+  const { requestId } = (await draw({ prompt: "shop" })).done!;
   expect(await getAiHistory()).toMatchObject([{ prompt: "shop", board: null }]);
 
   // Someone else can't attach that request to a board of theirs.
@@ -241,12 +253,40 @@ test("code comes along only when it was asked for", async () => {
       })();
     });
   const ask = async (toolId?: string) =>
-    (await call(diagram, "POST", { prompt: "x", toolId })).body.diagramResult
-      .snippets;
+    (await draw({ prompt: "x", toolId })).done!.diagramResult.snippets;
 
   reply(true);
   expect(await ask()).toMatchObject([{ title: "Add", code: "a + b" }]);
   reply(false);
   expect(await ask()).toEqual([]);
   expect(await ask("code")).toHaveLength(1); // picking the tile is asking
+});
+
+test("it says what it's doing, and which model did it", async () => {
+  const answer = {
+    ...{ title: "T", elements: [], connections: [], wantsCode: true },
+    snippets: [{ title: 'Add "two"', language: "js", code: "a + b" }],
+  };
+  const shape = { id: "a", type: "rectangle", text: "Pay now", x: 0, y: 0 };
+  const text = JSON.stringify({ ...answer, elements: [shape] });
+  gemini.stream.mockImplementation(async function () {
+    return (async function* () {
+      for (const letter of text) yield { text: letter };
+    })();
+  });
+  const { events, done } = await draw({ prompt: "x" });
+  expect(events.slice(0, -1)).toEqual([
+    { type: "stage", stage: "thinking" },
+    { type: "stage", stage: "shape", label: "Pay now" },
+    { type: "stage", stage: "code", label: 'Add "two"' },
+    { type: "stage", stage: "checking" },
+  ]);
+  expect(done!.model).toContain("Gemini");
+});
+
+test("a takeover by another model is shown as a stage", async () => {
+  gemini.stream.mockRejectedValueOnce(new Error("down"));
+  const { events, done } = await draw({ prompt: "x" });
+  expect(events[1]).toEqual({ type: "stage", stage: "switching" });
+  expect(done).toBeTruthy();
 });

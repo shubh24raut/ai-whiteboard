@@ -64,7 +64,7 @@ export function updateDraft(
   const draft = findDraft(editor, id);
   if (!draft) return false;
 
-  const source = done ? markdown : withoutHalfTable(markdown);
+  const source = done ? markdown : closeMarks(withoutHalfTable(markdown));
   if (!source.trim()) return true;
 
   let next: Fragment;
@@ -166,6 +166,17 @@ function replaceDraft(
   view.dispatch(
     closeHistory(state.tr).replaceWith(pos, pos + node.nodeSize, replacement),
   );
+}
+
+/** Finishes bold text and code that are still being written, or marks show. */
+function closeMarks(markdown: string) {
+  const text = markdown.trimEnd();
+  const line = text.slice(text.lastIndexOf("\n") + 1);
+  if (line.startsWith("```")) return text;
+  const open = (mark: string) => line.split(mark).length % 2 === 0;
+  if (open("`")) return line.endsWith("`") ? text.slice(0, -1) : `${text}\``;
+  if (!open("**")) return text;
+  return line.endsWith("**") ? text.slice(0, -2) : `${text}**`;
 }
 
 /** Holds back a table until it has a header and divider, and partial rows. */

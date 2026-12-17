@@ -4,6 +4,7 @@ import * as React from "react";
 import { useRouter } from "next/navigation";
 import { ArrowUp, Loader2 } from "lucide-react";
 
+import { AiStatus } from "@/components/custom/AiStatus";
 import { AiOptions } from "@/components/custom/AiOptions";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -14,16 +15,20 @@ import {
   MAX_AI_REQUEST_LENGTH,
 } from "@/lib/aiErrors";
 import { AI_TOOLS, type AiToolId } from "@/lib/aiPrompts";
+import {
+  diagramStatus,
+  diagramWaiting,
+  type AiStatusText,
+} from "@/lib/aiStatus";
 import { getCanvasStore } from "@/lib/canvasStore";
-import { toElements, type DiagramResult } from "@/lib/diagram";
+import { toElements } from "@/lib/diagram";
+import { askForDiagram, DiagramAiError } from "@/lib/diagramAi";
 import { DOC_TYPES, type DocTypeId } from "@/lib/docPrompts";
 import { setPendingDraft } from "@/lib/pendingDraft";
 
 /** One request for the diagram, one for the doc. */
 const REQUESTS_NEEDED = 2;
-
-const DRAWING = "Drawing the diagram…";
-const SLOW_AFTER_MS = 15_000;
+const NOTHING: string[] = [];
 
 /** Errors whose message is written for the person. */
 class ShownError extends Error {}
@@ -51,23 +56,13 @@ export function IdeaToBoard({ left }: { left: number }) {
   const [idea, setIdea] = React.useState("");
   const [toolId, setToolId] = React.useState<AiToolId>(AI_TOOLS[0].id);
   const [docType, setDocType] = React.useState<DocTypeId>(DOC_TYPES[0].id);
-  const [step, setStep] = React.useState<string | null>(null);
+  const [step, setStep] = React.useState<AiStatusText | null>(null);
+  const [drawing, setDrawing] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const work = React.useRef<AbortController | null>(null);
 
   // Leaving the page stops the work, so it can't pull the person back later.
   React.useEffect(() => () => work.current?.abort(), []);
-
-  // Say so when it takes long, or it looks stuck.
-  const [slow, setSlow] = React.useState(false);
-  React.useEffect(() => {
-    if (step !== DRAWING) return;
-    const timer = setTimeout(() => setSlow(true), SLOW_AFTER_MS);
-    return () => {
-      clearTimeout(timer);
-      setSlow(false);
-    };
-  }, [step]);
 
   function cancel() {
     work.current?.abort();
@@ -85,16 +80,19 @@ export function IdeaToBoard({ left }: { left: number }) {
     setError(null);
 
     try {
-      setStep(DRAWING);
-      const { diagramResult, requestId } = await post<{
-        diagramResult: DiagramResult;
-        requestId: number;
-      }>("/api/ai/generate", { prompt, toolId }, signal);
+      setStep({ text: "Getting started…" });
+      setDrawing(true);
+      const { diagramResult, requestId } = await askForDiagram(
+        { prompt, toolId },
+        (stage) => setStep(diagramStatus(stage)),
+        signal,
+      );
       const elements = await toElements(diagramResult, { x: 0, y: 0 });
 
       // Only now is there something worth keeping, so a failed diagram never
       // leaves an empty board behind.
-      setStep("Creating the board…");
+      setDrawing(false);
+      setStep({ text: "Creating the board…" });
       const projectId = crypto.randomUUID();
       const name = (diagramResult.title?.trim() || prompt).slice(0, 80);
       await post(
@@ -111,8 +109,9 @@ export function IdeaToBoard({ left }: { left: number }) {
       router.push(`/board/${projectId}?view=doc`);
     } catch (err) {
       if (signal.aborted) return;
-      if (!(err instanceof ShownError)) console.error("AI Helper failed:", err);
-      setError(err instanceof ShownError ? err.message : AI_ERROR_TEXT.failed);
+      const shown = err instanceof ShownError || err instanceof DiagramAiError;
+      if (!shown) console.error("AI Helper failed:", err);
+      setError(shown ? err.message : AI_ERROR_TEXT.failed);
       setStep(null);
     }
   }
@@ -172,7 +171,7 @@ export function IdeaToBoard({ left }: { left: number }) {
           {step ? <Loader2 className="animate-spin" /> : <ArrowUp />}
           {error ? "Try again" : "Create board"}
         </Button>
-        {step === DRAWING && (
+        {step && drawing && (
           <Button
             type="button"
             variant="outline"
@@ -182,12 +181,18 @@ export function IdeaToBoard({ left }: { left: number }) {
             Cancel
           </Button>
         )}
-        <p role="status" className="text-sm text-muted-foreground">
-          {(slow ? "Still drawing. It can take up to a minute." : step) ??
-            (enough
+        {step ? (
+          <AiStatus
+            status={step}
+            waiting={drawing ? diagramWaiting(toolId) : NOTHING}
+          />
+        ) : (
+          <p className="text-sm text-muted-foreground">
+            {enough
               ? `Uses ${REQUESTS_NEEDED} of your ${left} AI requests left today.`
-              : `You need ${REQUESTS_NEEDED} AI requests for this and have ${left} left today. You get more tomorrow.`)}
-        </p>
+              : `You need ${REQUESTS_NEEDED} AI requests for this and have ${left} left today. You get more tomorrow.`}
+          </p>
+        )}
       </div>
     </form>
   );
