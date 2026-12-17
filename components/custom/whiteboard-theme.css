@@ -200,3 +200,49 @@
   --tool-color: oklch(0.62 0.03 260);
   --lucide: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M22 6H2'/%3E%3Cpath d='M22 18H2'/%3E%3Cpath d='M6 2v20'/%3E%3Cpath d='M18 2v20'/%3E%3C/svg%3E");
 }
+
+/* Excalidraw's fonts have no checkboxes, so devices would each use their own,
+   with different widths. This adds the two symbols to every one of its fonts.
+   The weight has to match the font's own, or it would replace the font. */
+@font-face {
+  font-family: "Excalifont";
+  font-weight: 400;
+  src: url("/fonts/checkboxes.woff2") format("woff2");
+  unicode-range: U+2610-2611;
+}
+@font-face {
+  font-family: "Virgil";
+  font-weight: 400;
+  src: url("/fonts/checkboxes.woff2") format("woff2");
+  unicode-range: U+2610-2611;
+}
+@font-face {
+  font-family: "Cascadia";
+  font-weight: 400;
+  src: url("/fonts/checkboxes.woff2") format("woff2");
+  unicode-range: U+2610-2611;
+}
+@font-face {
+  font-family: "Comic Shanns";
+  font-weight: 400;
+  src: url("/fonts/checkboxes.woff2") format("woff2");
+  unicode-range: U+2610-2611;
+}
+@font-face {
+  font-family: "Liberation Sans";
+  font-weight: 400;
+  src: url("/fonts/checkboxes.woff2") format("woff2");
+  unicode-range: U+2610-2611;
+}
+@font-face {
+  font-family: "Lilita One";
+  font-weight: 400;
+  src: url("/fonts/checkboxes.woff2") format("woff2");
+  unicode-range: U+2610-2611;
+}
+@font-face {
+  font-family: "Nunito";
+  font-weight: 500;
+  src: url("/fonts/checkboxes.woff2") format("woff2");
+  unicode-range: U+2610-2611;
+}

@@ -1,3 +1,5 @@
+import { listToLine } from "@/lib/boardLists";
+
 type Shape = {
   id: string;
   type: string;
@@ -18,8 +20,6 @@ const MAX_LENGTH = 12_000;
 /** How far an arrow may end from a shape and still count as pointing at it. */
 const REACH = 24;
 
-const oneLine = (text: string) => text.replace(/\s+/g, " ").trim();
-
 /**
  * Turns a saved canvas into plain text the AI can read: labels, then which
  * label each arrow connects. Returns null when nothing on it has text.
@@ -31,7 +31,7 @@ export function describeCanvas(elements: unknown[]): string | null {
   const labels = new Map<string, string>();
   for (const e of shapes) {
     if (e.type !== "text") continue;
-    const text = oneLine(e.originalText ?? e.text ?? "");
+    const text = listToLine(e.originalText ?? e.text ?? "");
     if (text) labels.set(e.containerId ?? e.id, text);
   }
   if (labels.size === 0) return null;

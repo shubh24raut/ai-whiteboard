@@ -12,6 +12,7 @@ import { AiSidebar } from "@/components/custom/AiSidebar";
 import { useBoardCanvas } from "@/components/custom/BoardCanvasProvider";
 import { ConflictBanner } from "@/components/custom/ConflictBanner";
 import { LoadError } from "@/components/custom/LoadError";
+import { useBoardLists } from "@/hooks/use-board-lists";
 import { getCanvasStore, type CanvasScene } from "@/lib/canvasStore";
 
 // Excalidraw accesses `window` on import, so it can't be server-rendered.
@@ -41,6 +42,8 @@ function Whiteboard({ projectId }: { projectId: string }) {
   const [aiOpen, setAiOpen] = useState(false);
   const [excalidrawApi, setExcalidrawApi] =
     useState<ExcalidrawImperativeAPI | null>(null);
+  const [canvasArea, setCanvasArea] = useState<HTMLDivElement | null>(null);
+  useBoardLists(canvasArea, excalidrawApi);
 
   const [attempt, setAttempt] = useState(0);
   const [loadFailed, setLoadFailed] = useState(false);
@@ -109,7 +112,7 @@ function Whiteboard({ projectId }: { projectId: string }) {
   return (
     <div className="flex h-full w-full flex-col">
       <ConflictBanner what="whiteboard" saver={saver} onReload={reload} />
-      <div className="relative min-h-0 flex-1">
+      <div ref={setCanvasArea} className="relative min-h-0 flex-1">
         <Excalidraw
           excalidrawAPI={setExcalidrawApi}
           initialData={{ ...scene, scrollToContent: true }}
