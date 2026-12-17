@@ -11,13 +11,20 @@ export async function getCanvasContent(projectId: string) {
     .from(canvasData)
     .where(eq(canvasData.projectId, projectId));
 
-  // Excalidraw can keep deleted shapes and their images; don't hand those out.
+  return visibleScene(canvas?.elements, canvas?.files);
+}
+
+/** Excalidraw can keep deleted shapes and their images; don't hand those out. */
+export function visibleScene(
+  stored: unknown[] | null | undefined,
+  storedFiles: Record<string, unknown> | null | undefined,
+) {
   const elements = (
-    (canvas?.elements ?? []) as { isDeleted?: boolean; fileId?: string }[]
+    (stored ?? []) as { isDeleted?: boolean; fileId?: string }[]
   ).filter((e) => !e.isDeleted);
   const used = new Set(elements.map((e) => e.fileId));
   const files = Object.fromEntries(
-    Object.entries(canvas?.files ?? {}).filter(([id]) => used.has(id)),
+    Object.entries(storedFiles ?? {}).filter(([id]) => used.has(id)),
   );
   return { elements, files };
 }

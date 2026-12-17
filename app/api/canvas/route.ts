@@ -1,4 +1,5 @@
 import { canvasData, db } from "@/db";
+import { dailyCheckpoint } from "@/lib/checkpoints";
 import { guardBoard } from "@/lib/guardBoard";
 import { and, eq } from "drizzle-orm";
 import { NextRequest, NextResponse } from "next/server";
@@ -61,15 +62,18 @@ export async function POST(req: NextRequest) {
     updatedAt: new Date(),
   };
 
-  // Write only if the stored version is the one this tab last saw.
+  // Write only if the stored version is the one this tab last saw. The day's
+  // first change also keeps a checkpoint of what was there before.
   const saved =
     version === 0
       ? await db
+          .with(...dailyCheckpoint(projectId))
           .insert(canvasData)
           .values({ projectId, ...values })
           .onConflictDoNothing({ target: canvasData.projectId })
           .returning({ version: canvasData.version })
       : await db
+          .with(...dailyCheckpoint(projectId))
           .update(canvasData)
           .set({ ...values, version: version + 1 })
           .where(

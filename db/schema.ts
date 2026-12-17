@@ -9,6 +9,7 @@ import {
   serial,
   text,
   timestamp,
+  unique,
   varchar,
 } from "drizzle-orm/pg-core";
 
@@ -90,6 +91,42 @@ export const docData = pgTable("doc_data", {
   savedBy: varchar("saved_by"),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
+
+/**
+ * Earlier states of a board that people can go back to: its drawing and doc
+ * together. Written and read through lib/checkpoints.ts.
+ */
+export const boardCheckpoints = pgTable(
+  "board_checkpoints",
+  {
+    id: serial("id").primaryKey(),
+    projectId: varchar("project_id")
+      .notNull()
+      .references(() => boards.projectId, { onDelete: "cascade" }),
+    // "restore" is the safety copy made just before going back.
+    kind: text("kind", { enum: ["manual", "auto", "restore"] }).notNull(),
+    name: text("name"),
+    // Set on automatic ones only, so there can be just one per day.
+    day: date("day", { mode: "string" }),
+    // Null for automatic ones, and once that person deletes their account.
+    createdBy: integer("created_by").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    // Null in these means the board had no drawing, or no doc, at that time.
+    elements: jsonb("elements").$type<unknown[]>(),
+    appState: jsonb("app_state").$type<Record<string, unknown>>(),
+    files: jsonb("files").$type<Record<string, unknown>>(),
+    thumbnail: text("thumbnail"),
+    docTitle: text("doc_title"),
+    docContent: jsonb("doc_content").$type<Record<string, unknown>>(),
+    docHasContent: boolean("doc_has_content").notNull().default(false),
+    /** The moment this is the state of. */
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (table) => [
+    unique("board_checkpoints_one_per_day").on(table.projectId, table.day),
+  ],
+);
 
 /** AI requests counted per day, for each person ("user:1") and for the app ("app"). */
 export const aiUsage = pgTable(
