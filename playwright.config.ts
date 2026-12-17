@@ -16,6 +16,8 @@ export default defineConfig({
       NODE_OPTIONS: "--import ./e2e/fake-db.mjs",
       DATABASE_URL: "postgresql://e2e:e2e@db.e2e.invalid/e2e",
       DEMO_SHARE_TOKEN: "e2e-demo",
+      OPENROUTER_API_KEY: "",
+      GROQ_API_KEY: "",
       GEMINI_API_KEY: "",
     },
   },

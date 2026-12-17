@@ -11,6 +11,7 @@ A whiteboard with a doc on the other side. Describe an idea, and AI draws the di
 - **AI Helper:** one idea becomes a new board with a diagram and a matching doc.
 - **Whiteboard:** Excalidraw, with AI that adds diagrams to the canvas as normal shapes.
 - **Lists on the whiteboard:** type `- ` for a bullet or `[] ` for a checkbox, press Enter for the next item, and click a box to tick it.
+- **The right AI model for the job:** one leads on drawings and code, another on docs. If it's busy or out of requests, the next one takes over. You see what it's doing, and which model did the work.
 - **Code beside a diagram:** ask for code with any diagram and it arrives as cards linked to the shapes they belong to. The Code Snippets type draws only the code.
 - **Docs:** headings, checklists, tables and code. AI text streams in as a draft that you keep or discard. Docs download as Markdown.
 - **Sharing:** a view-only public link, or invitations by email to view or edit.
@@ -23,7 +24,7 @@ Two people can edit the same board, but not live: there are no shared cursors. I
 
 ## Built with
 
-Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4, Excalidraw, Tiptap, Clerk, Neon Postgres with Drizzle, and Google Gemini.
+Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4, Excalidraw, Tiptap, Clerk, Neon Postgres with Drizzle, and AI models from OpenRouter, Groq and Google.
 
 ## How it fits together
 
@@ -33,7 +34,7 @@ flowchart LR
   Stores --> API["API routes"]
   API --> Guard["guardBoard: who may do what"]
   Guard --> DB[("Neon Postgres")]
-  API --> Limit["Daily AI limits"] --> Gemini
+  API --> Limit["Daily AI limits"] --> Models["GLM, GPT-OSS, Gemini"]
   Public["/s/… public link"] --> Read["View-only content"] --> DB
 ```
 
@@ -42,6 +43,8 @@ flowchart LR
 | `app/api`                                   | Routes. Each one starts with `guardBoard` or `getLocalUser`. |
 | `lib/getBoardAccess.ts`                     | The only place that decides who can open or edit a board.    |
 | `lib/autoSaver.ts`, `lib/versionedSaver.ts` | Autosave, retries and conflicts, for both editors.           |
+| `lib/ai/models.ts`                          | Every AI model, and which one leads for each job.            |
+| `lib/ai/ask.ts`                             | Asks a model, and moves on to the next when it can't answer. |
 | `lib/aiLimit.ts`                            | AI limits per person and for the whole app.                  |
 | `lib/checkpoints.ts`                        | Saving, restoring and limiting checkpoints.                  |
 | `db/schema.ts`, `drizzle/`                  | Tables and migrations.                                       |
@@ -54,6 +57,8 @@ flowchart LR
 
 **AI limits hold under parallel requests.** Checking and counting happen in one SQL statement. Reading the count first and adding to it afterwards would let requests sent together all pass. A request that fails before producing anything is given back.
 
+**No single AI service is relied on.** Free models run out, stall or stop halfway. A model that refuses, stays silent or sends an unusable diagram is replaced by the next one, and one that is out of requests is left alone for a while. Diagrams also get a check in plain code: unlabelled boxes, overlaps, or arrows through other shapes earn a second try, and the better drawing is kept. The models were ordered by drawing the same requests with each and comparing the results.
+
 **AI text is separate until a person accepts it.** A draft is its own node inside the doc. Viewers and public links never receive drafts: they are removed on the server, not hidden in the browser.
 
 **No access looks like no board.** Both answer 404, so board ids can't be probed. Invitations match only an email address that Clerk has verified.
@@ -62,7 +67,7 @@ flowchart LR
 
 ## Run it
 
-You need Node 20.9 or newer, and free accounts with [Neon](https://neon.tech), [Clerk](https://clerk.com) and [Google AI Studio](https://aistudio.google.com).
+You need Node 20.9 or newer, and free accounts with [Neon](https://neon.tech), [Clerk](https://clerk.com) and at least one AI service: [OpenRouter](https://openrouter.ai), [Groq](https://groq.com) or [Google AI Studio](https://aistudio.google.com).
 
 ```bash
 npm install
