@@ -3,6 +3,7 @@ import "./globals.css";
 import type { Metadata } from "next";
 import Provider from "./provider";
 import { Inter, Nunito_Sans } from "next/font/google";
+import localFont from "next/font/local";
 import { clerkTheme } from "@/lib/clerkAppearance";
 import { SITE_DESCRIPTION, SITE_NAME, SITE_TITLE, SITE_URL } from "@/lib/site";
 import { cn } from "@/lib/utils";
@@ -15,6 +16,13 @@ const nunitoSansHeading = Nunito_Sans({
 });
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-sans" });
+
+/** The handwriting on the whiteboard. */
+const hand = localFont({
+  src: "../public/fonts/excalifont-latin.woff2",
+  variable: "--font-hand",
+  preload: false,
+});
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -38,7 +46,12 @@ export default function RootLayout({
     <html
       lang="en"
       suppressHydrationWarning
-      className={cn("font-sans", inter.variable, nunitoSansHeading.variable)}
+      className={cn(
+        "font-sans",
+        inter.variable,
+        nunitoSansHeading.variable,
+        hand.variable,
+      )}
     >
       <body style={{ margin: 0, padding: 0 }}>
         <ThemeProvider

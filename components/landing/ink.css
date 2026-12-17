@@ -1,0 +1,181 @@
+/* The same colours AI uses on a real board, in light and dark. */
+.ink {
+  --ink-blue: #1971c2;
+  --ink-blue-fill: #e7f5ff;
+  --ink-green: #2f9e44;
+  --ink-green-fill: #ebfbee;
+  --ink-amber: #c2610c;
+  --ink-amber-fill: #fff4e0;
+  --ink-red: #c92a2a;
+  --ink-red-fill: #fff0f0;
+  --ink-arrow: #495057;
+  font-family: var(--font-hand), cursive;
+}
+.dark .ink {
+  --ink-blue: #8ab4ff;
+  --ink-blue-fill: #1b2740;
+  --ink-green: #6fcf85;
+  --ink-green-fill: #12301c;
+  --ink-amber: #f0a044;
+  --ink-amber-fill: #35230c;
+  --ink-red: #ff9a9a;
+  --ink-red-fill: #3a1d1f;
+  --ink-arrow: #aab2c5;
+}
+.ink-blue {
+  --tone: var(--ink-blue);
+  --tone-fill: var(--ink-blue-fill);
+}
+.ink-green {
+  --tone: var(--ink-green);
+  --tone-fill: var(--ink-green-fill);
+}
+.ink-amber {
+  --tone: var(--ink-amber);
+  --tone-fill: var(--ink-amber-fill);
+}
+.ink-red {
+  --tone: var(--ink-red);
+  --tone-fill: var(--ink-red-fill);
+}
+.ink-edge {
+  --tone: var(--ink-arrow);
+}
+
+.ink-line {
+  fill: none;
+  stroke: var(--tone);
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  animation: ink-draw 620ms cubic-bezier(0.45, 0.05, 0.35, 1) backwards;
+}
+.ink-fill {
+  fill: var(--tone-fill);
+  animation: ink-appear 420ms ease-out backwards;
+}
+.ink-text {
+  animation: ink-appear 320ms ease-out backwards;
+}
+text.ink-text {
+  fill: var(--tone);
+  font-size: 17px;
+  text-anchor: middle;
+}
+text.ink-edge-label {
+  font-size: 15px;
+  stroke: var(--card);
+  stroke-width: 8px;
+  paint-order: stroke;
+}
+.ink-card {
+  fill: var(--muted);
+  stroke: var(--border);
+}
+.ink-code {
+  fill: var(--foreground);
+  font:
+    14px ui-monospace,
+    "Cascadia Code",
+    Menlo,
+    monospace;
+  font-variant-ligatures: none;
+  animation: ink-write 520ms steps(28) backwards;
+}
+
+/* Draws once, like an underline made by hand. */
+.ink-underline {
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+  animation: ink-draw 900ms 500ms cubic-bezier(0.45, 0.05, 0.35, 1) backwards;
+}
+
+[data-paused="true"] * {
+  animation-play-state: paused;
+}
+
+@keyframes ink-draw {
+  from {
+    stroke-dashoffset: 1;
+    /* A round cap would leave a dot before the line starts. */
+    opacity: 0;
+  }
+  1% {
+    opacity: 1;
+  }
+}
+@keyframes ink-appear {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes ink-write {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+/* A whiteboard's dots. Those near the pointer light up. */
+.dot-field {
+  --x: 70%;
+  --y: 30%;
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: radial-gradient(
+    color-mix(in oklab, var(--foreground) 16%, transparent) 1px,
+    transparent 1.2px
+  );
+  background-size: 24px 24px;
+  mask-image: linear-gradient(black 55%, transparent);
+}
+.dot-field::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(var(--ink-accent) 1.7px, transparent 2px);
+  background-size: 24px 24px;
+  mask-image: radial-gradient(
+    circle 220px at var(--x) var(--y),
+    black,
+    transparent
+  );
+}
+
+/* Text covers the whole width here, so the lit dots stay faint. */
+@media (max-width: 1023px) {
+  .dot-field::after {
+    opacity: 0.35;
+  }
+}
+
+/* Parts below the fold rise as they scroll in. Browsers without scroll-driven
+   animations just show them. */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .rise-in {
+      animation: rise-in linear both;
+      animation-timeline: view();
+      animation-range: entry 5% entry 55%;
+    }
+  }
+}
+@keyframes rise-in {
+  from {
+    opacity: 0.15;
+    translate: 0 28px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ink *,
+  .ink-underline {
+    animation: none;
+  }
+}

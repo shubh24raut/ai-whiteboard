@@ -12,7 +12,7 @@ const NEWS_LASTS_MS = 4500;
 const LETTER_MS = 18;
 
 /** Types its text out. Gone from the page for screen readers. */
-function Typed({ text }: { text: string }) {
+export function Typed({ text }: { text: string }) {
   const [typed, setTyped] = React.useState(0);
   const letters = React.useMemo(() => [...text], [text]);
 

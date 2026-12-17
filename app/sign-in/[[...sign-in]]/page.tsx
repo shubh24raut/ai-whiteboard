@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 
 export default function SignInPage() {
   return (
-    <AuthLayout>
+    <AuthLayout page="sign-in">
       <SignIn appearance={clerkAppearance} />
     </AuthLayout>
   );

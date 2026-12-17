@@ -32,7 +32,7 @@ export const clerkTheme = {
 export const clerkAppearance = {
   variables: {
     borderRadius: "0.625rem",
-    colorPrimary: "oklch(0.62 0.19 275)",
+    colorPrimary: "var(--ink-accent)",
   },
   elements: {
     rootBox: "w-full max-w-[26rem]",
@@ -51,11 +51,12 @@ export const clerkAppearance = {
     formFieldInputShowPasswordButton:
       "text-muted-foreground hover:text-foreground",
     formButtonPrimary:
-      "bg-primary text-primary-foreground hover:bg-primary/90 shadow-sm normal-case",
+      "bg-(--ink-accent) text-white hover:bg-(--ink-accent)/85 dark:text-[#10131f] shadow-sm normal-case",
     formButtonReset: "text-muted-foreground hover:text-foreground",
     footer: "bg-transparent",
     footerActionText: "text-muted-foreground",
-    footerActionLink: "text-primary hover:text-primary/80 font-medium",
+    footerActionLink:
+      "text-(--ink-accent) hover:text-(--ink-accent)/80 font-medium",
     identityPreviewText: "text-foreground",
     identityPreviewEditButton: "text-primary hover:text-primary/80",
     otpCodeFieldInput: "bg-background border-border text-foreground",
