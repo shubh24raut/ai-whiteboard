@@ -2,12 +2,12 @@ import { eq } from "drizzle-orm";
 import { NextRequest, NextResponse } from "next/server";
 
 import { aiRequests, canvasData, db } from "@/db";
+import { hasAi, isBusy, startAnswer } from "@/lib/ai/ask";
 import { MAX_AI_REQUEST_LENGTH } from "@/lib/aiErrors";
 import { takeAiRequest } from "@/lib/aiLimit";
 import { describeCanvas } from "@/lib/describeCanvas";
 import type { DocAiErrorCode, DocAiEvent } from "@/lib/docAi";
 import { buildDocPrompt, DOC_TYPES } from "@/lib/docPrompts";
-import { isBusy, streamGemini } from "@/lib/gemini";
 import { guardBoard } from "@/lib/guardBoard";
 
 // A long draft can take a while to stream.
@@ -42,8 +42,8 @@ export async function POST(req: NextRequest) {
   if (!type || !request || request.length > MAX_AI_REQUEST_LENGTH) {
     return fail("failed", 400);
   }
-  if (!process.env.GEMINI_API_KEY) {
-    console.error("GEMINI_API_KEY is not configured");
+  if (!hasAi()) {
+    console.error("No AI key is configured");
     return fail("failed", 500);
   }
 
@@ -62,14 +62,12 @@ export async function POST(req: NextRequest) {
 
   const { system, user } = buildDocPrompt(type, request, drawing);
 
-  let started: Awaited<ReturnType<typeof streamGemini>>;
+  let started: Awaited<ReturnType<typeof startAnswer>>;
   try {
-    started = await streamGemini(
-      {
-        contents: user,
-        config: { systemInstruction: system, temperature: 0.4 },
-      },
-      req.signal,
+    started = await startAnswer(
+      "doc",
+      { system, prompt: user, temperature: 0.4 },
+      { signal: req.signal },
     );
   } catch (err) {
     if (req.signal.aborted) return fail("failed", 499);
@@ -87,7 +85,7 @@ export async function POST(req: NextRequest) {
 
   // One JSON event per line. The final "done" tells the browser the draft is
   // whole; a stream that just ends was cut off.
-  const { chunks, first } = started;
+  const { chunks, first, model } = started;
   const encoder = new TextEncoder();
   const line = (event: DocAiEvent) =>
     encoder.encode(`${JSON.stringify(event)}\n`);
@@ -96,19 +94,20 @@ export async function POST(req: NextRequest) {
     async start(controller) {
       try {
         let chunk: typeof first | void = first;
-        let finishReason: string | undefined;
+        let whole = true;
         while (chunk) {
           if (chunk.text) {
             controller.enqueue(line({ type: "text", text: chunk.text }));
           }
-          finishReason = chunk.candidates?.[0]?.finishReason ?? finishReason;
+          if (chunk.cutOff) whole = false;
           const next = await chunks.next();
           chunk = next.done ? undefined : next.value;
         }
-        const whole = !finishReason || finishReason === "STOP";
         controller.enqueue(
           line(
-            whole ? { type: "done" } : { type: "error", code: "unfinished" },
+            whole
+              ? { type: "done", model: model.name }
+              : { type: "error", code: "unfinished" },
           ),
         );
         controller.close();

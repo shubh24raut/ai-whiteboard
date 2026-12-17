@@ -18,6 +18,8 @@ import {
   Workflow,
 } from "lucide-react";
 
+import type { Job } from "@/lib/ai/models";
+
 export type AiToolId =
   "diagram" | "flowchart" | "architecture" | "web" | "mobile" | "code";
 
@@ -27,6 +29,8 @@ export type AiTool = {
   desc: string;
   icon: LucideIcon;
   iconClass: string;
+  /** Decides which AI model leads (lib/ai/models.ts). */
+  job: Job;
   prompt: string;
 };
 
@@ -37,11 +41,14 @@ Output format (strict):
   { "title": string, "elements": [ ... ], "connections": [ ... ],
     "wantsCode": boolean, "snippets": [ ... ] }
   No markdown, no code fences, no commentary, no trailing commas.
-- Each element: { "id", "type", "x", "y", "width", "height", ...styling }.
+- Each element: { "id", "type", "text", "x", "y", "width", "height", ...styling }.
   "type" is one of "rectangle", "ellipse", "diamond", "text".
-- "id" is stable and kebab-case. Text that belongs to a shape goes in that
-  element's own "text" field; add separate "text" elements for the title and
-  standalone labels.
+- "id" is stable and kebab-case. Every element has "text": the label shown
+  inside the shape, or "" for a pure container or decoration. A box that stands
+  for something always has its name in "text"; the id is never shown. Add
+  separate "text" elements only for the title and standalone labels.
+- "strokeColor" is the outline of a shape and the colour of a "text" element.
+  Set it on every "text" element, readable on what is behind it.
 - Each connection: { "id", "from", "to", "label" }, where "from" and "to" are
   ids of elements you defined. Never reference an id you did not create. Leave
   "connections" empty when the picture has no real edges (e.g. UI mockups).
@@ -60,6 +67,11 @@ Layout & style:
 - Start near (0,0); keep the whole scene within roughly 2200 x 1400.
 - One consistent reading direction. Grid-align elements, >=24px gaps between
   neighbours, and never overlap two elements.
+- The app draws each connection as one straight line between two elements. Place
+  them so that no line passes over a third one: put things that are connected
+  next to each other, and spread parallel parts over rows and columns. Leave
+  >=90px between connected elements, so the arrow and its label fit.
+- Diamonds have little room for text: make them at least 180 x 110.
 - Use REAL hex colours in "backgroundColor" and "strokeColor". Set
   "fillStyle": "solid" and "strokeWidth": 1-2. Use "roughness": 1 for
   hand-drawn diagrams, "roughness": 0 for UI mockups.
@@ -72,6 +84,7 @@ Layout & style:
 export const AI_TOOLS: AiTool[] = [
   {
     id: "diagram",
+    job: "diagram",
     name: "Generate Diagram",
     desc: "Create visual diagrams",
     icon: Workflow,
@@ -91,6 +104,7 @@ ${OUTPUT_CONTRACT}`,
   },
   {
     id: "flowchart",
+    job: "diagram",
     name: "Flowchart",
     desc: "Visualize workflows",
     icon: Waypoints,
@@ -111,6 +125,7 @@ ${OUTPUT_CONTRACT}`,
   },
   {
     id: "architecture",
+    job: "diagram",
     name: "Architecture",
     desc: "Design system architecture",
     icon: Network,
@@ -131,6 +146,7 @@ ${OUTPUT_CONTRACT}`,
   },
   {
     id: "web",
+    job: "mockup",
     name: "Web Mockup",
     desc: "Generate web wireframes",
     icon: Monitor,
@@ -153,6 +169,7 @@ ${OUTPUT_CONTRACT}`,
   },
   {
     id: "mobile",
+    job: "mockup",
     name: "Mobile Mockup",
     desc: "Generate app wireframes",
     icon: Smartphone,
@@ -177,6 +194,7 @@ ${OUTPUT_CONTRACT}`,
   },
   {
     id: "code",
+    job: "code",
     name: "Code Snippets",
     desc: "Show the key code",
     icon: CodeXml,

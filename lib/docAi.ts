@@ -6,7 +6,7 @@ export type DocAiErrorCode = AiErrorCode | "unfinished" | "no-labels";
 /** One line of the /api/ai/doc response. */
 export type DocAiEvent =
   | { type: "text"; text: string }
-  | { type: "done" }
+  | { type: "done"; model: string }
   | { type: "error"; code: DocAiErrorCode };
 
 export class DocAiError extends Error {

@@ -1,4 +1,5 @@
 import { cleanSnippets, placeCards, type Snippet } from "@/lib/snippets";
+import { readableOn } from "@/lib/readableOn";
 
 // Shape returned by POST /api/ai/generate.
 type AiElement = {
@@ -159,6 +160,25 @@ export async function toElements(
   const hex = (v: unknown, d: string) =>
     typeof v === "string" && /^#?[0-9a-f]{3,8}$/i.test(v.trim()) ? v : d;
 
+  /** The text's colour, or one that can be read on the shape behind it. */
+  const readable = (color: string, text: AiElement) => {
+    const x = num(text.x) + 2;
+    const y = num(text.y) + num(text.fontSize, 16) / 2;
+    const behind = result.elements
+      .slice(0, result.elements.indexOf(text))
+      .filter(
+        (e) =>
+          SHAPE_TYPES.has(e.type) &&
+          hex(e.backgroundColor, "") &&
+          x >= num(e.x) &&
+          x <= num(e.x) + num(e.width, DEFAULT_W) &&
+          y >= num(e.y) &&
+          y <= num(e.y) + num(e.height, DEFAULT_H),
+      )
+      .at(-1); // the last one drawn is on top
+    return readableOn(color, hex(behind?.backgroundColor, "#ffffff"));
+  };
+
   // Build every node from a known-safe whitelist so a malformed field from
   // the model can't crash convertToExcalidrawElements.
   const rawById = new Map<string, AiElement>();
@@ -184,6 +204,7 @@ export async function toElements(
         opacity: 100,
       };
       if (isText) {
+        el.strokeColor = readable(hex(raw.strokeColor, ""), raw);
         el.text = String(raw.text ?? "");
         el.fontSize = num(raw.fontSize, 16);
       } else {
@@ -191,7 +212,14 @@ export async function toElements(
         el.height = Math.max(1, num(raw.height, DEFAULT_H));
         el.strokeWidth = num(raw.strokeWidth, 1) || 1;
         el.roundness = { type: 3 };
-        if (raw.text) el.label = { text: String(raw.text), fontSize: 14 };
+        if (raw.text) {
+          const ink = hex(raw.strokeColor, "#1e1e1e");
+          el.label = {
+            text: String(raw.text),
+            fontSize: 14,
+            strokeColor: readableOn(ink, hex(raw.backgroundColor, "#ffffff")),
+          };
+        }
       }
       return el;
     });

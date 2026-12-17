@@ -29,7 +29,7 @@ async function read(chunks: string[]) {
 
 const a = line({ type: "text", text: "Hello " });
 const b = line({ type: "text", text: "world" });
-const done = line({ type: "done" });
+const done = line({ type: "done", model: "M" });
 
 test("keeps the last words when they arrive together with the end", async () => {
   const whole = { text: "Hello world", error: null };
