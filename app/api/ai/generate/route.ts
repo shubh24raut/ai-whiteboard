@@ -10,13 +10,15 @@ import { describeDoc } from "@/lib/describeDoc";
 import { askGemini, isBusy } from "@/lib/gemini";
 import { getLocalUser } from "@/lib/getLocalUser";
 import { guardBoard } from "@/lib/guardBoard";
+import { cleanSnippets } from "@/lib/snippets";
 
 // A large diagram can take a while to come back.
 export const maxDuration = 120;
 
-// Forces the model to return { title, elements, connections }:
+// Forces the model to return { title, elements, connections, wantsCode, snippets }:
 //  - elements   = the shapes / text nodes (Excalidraw-style skeletons)
 //  - connections = the edges between nodes, referenced by node id
+//  - snippets    = code to show beside the drawing, placed by lib/snippets.ts
 // Keep the element fields in sync with what `convertToExcalidrawElements` understands.
 const responseSchema = {
   type: Type.OBJECT,
@@ -90,21 +92,55 @@ const responseSchema = {
         propertyOrdering: ["id", "from", "to", "label"],
       },
     },
+    // Asked before the snippets, or the model adds some nobody wanted.
+    wantsCode: { type: Type.BOOLEAN },
+    snippets: {
+      type: Type.ARRAY,
+      items: {
+        type: Type.OBJECT,
+        properties: {
+          title: { type: Type.STRING },
+          language: { type: Type.STRING },
+          code: { type: Type.STRING },
+          for: { type: Type.STRING },
+        },
+        required: ["title", "language", "code"],
+        propertyOrdering: ["title", "language", "code", "for"],
+      },
+    },
   },
-  required: ["elements", "connections"],
-  propertyOrdering: ["title", "elements", "connections"],
+  required: ["elements", "connections", "wantsCode", "snippets"],
+  propertyOrdering: [
+    "title",
+    "elements",
+    "connections",
+    "wantsCode",
+    "snippets",
+  ],
 };
 
-function parseDiagram(text: string) {
+function parseDiagram(text: string, codeTool: boolean) {
   const diagram = JSON.parse(text) as {
     title?: string;
     elements?: unknown[];
     connections?: unknown[];
+    wantsCode?: unknown;
+    snippets?: unknown;
   };
-  if (!diagram.elements?.length) {
+  const snippets =
+    codeTool || diagram.wantsCode === true
+      ? cleanSnippets(diagram.snippets)
+      : [];
+  const elements = diagram.elements ?? [];
+  if (!elements.length && !snippets.length) {
     throw new Error("The model returned no drawable elements");
   }
-  return { ...diagram, connections: diagram.connections ?? [] };
+  return {
+    title: diagram.title,
+    elements,
+    connections: diagram.connections ?? [],
+    snippets,
+  };
 }
 
 /** The request often just says "the doc", so it has to be clear what that is. */
@@ -210,7 +246,7 @@ Do not include markdown.`;
         },
       },
       req.signal,
-      parseDiagram,
+      (text) => parseDiagram(text, tool?.id === "code"),
     );
 
     const [{ id: requestId }] = await db

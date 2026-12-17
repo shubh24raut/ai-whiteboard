@@ -1,3 +1,5 @@
+import { cleanSnippets, placeCards, type Snippet } from "@/lib/snippets";
+
 // Shape returned by POST /api/ai/generate.
 type AiElement = {
   id: string;
@@ -12,7 +14,103 @@ export type DiagramResult = {
   title?: string;
   elements: AiElement[];
   connections?: AiConnection[];
+  snippets?: Snippet[];
 };
+
+type Excalidraw = typeof import("@excalidraw/excalidraw");
+type Elements = ReturnType<Excalidraw["convertToExcalidrawElements"]>;
+type Input = Parameters<Excalidraw["convertToExcalidrawElements"]>[0];
+
+const CARD_PADDING = 16;
+
+/** Cards with the code, beside the diagram they belong to. */
+function toCards(
+  snippets: Snippet[],
+  diagram: Elements,
+  shapes: Map<string, { x: number; y: number; width: number; height: number }>,
+  pos: { x: number; y: number },
+  { convertToExcalidrawElements, FONT_FAMILY }: Excalidraw,
+) {
+  const cards = snippets.map((snippet) => {
+    const heading = [snippet.title, snippet.language]
+      .filter(Boolean)
+      .join(" · ");
+    // Converted one by one first, since that is what measures the text.
+    const texts = convertToExcalidrawElements([
+      ...(heading
+        ? [{ type: "text", x: 0, y: 0, text: heading, fontSize: 16 }]
+        : []),
+      {
+        ...{ type: "text", x: 0, y: 0, text: snippet.code, fontSize: 14 },
+        fontFamily: FONT_FAMILY["Comic Shanns"], // Excalidraw's code font
+      },
+    ] as Input);
+    const code = texts[texts.length - 1];
+    const codeTop = CARD_PADDING + (heading ? texts[0].height + 10 : 0);
+    return {
+      ...{ texts, code, codeTop },
+      beside: snippet.for ? shapes.get(snippet.for) : undefined,
+      width: Math.max(...texts.map((t) => t.width)) + CARD_PADDING * 2,
+      height: codeTop + code.height + CARD_PADDING,
+    };
+  });
+  // Nothing but a title: the cards are the picture, so they go below it.
+  const onlyText = diagram.every((e) => e.type === "text");
+  const spots = placeCards(
+    onlyText ? [] : [...diagram],
+    cards,
+    onlyText && diagram.length
+      ? {
+          x: Math.min(...diagram.map((e) => e.x)),
+          y: Math.max(...diagram.map((e) => e.y + e.height)) + 24,
+        }
+      : pos,
+  );
+
+  const links: Elements = [];
+  const drawn = cards.flatMap((card, i): Elements => {
+    const { x, y } = spots[i];
+    const groupIds = [crypto.randomUUID()]; // the card moves as one
+    const [frame] = convertToExcalidrawElements([
+      {
+        ...{ type: "rectangle", x, y, width: card.width, height: card.height },
+        ...{ backgroundColor: "#f8f9fa", strokeColor: "#868e96" },
+        ...{ fillStyle: "solid", strokeWidth: 1, roughness: 0 },
+      },
+    ]);
+    if (card.beside) {
+      const from = card.beside;
+      const start = { x: from.x + from.width, y: from.y + from.height / 2 };
+      const end = { x: x - start.x, y: y + CARD_PADDING + 8 - start.y };
+      links.push(
+        ...convertToExcalidrawElements([
+          {
+            ...{ type: "line", ...start, width: end.x, height: end.y },
+            points: [
+              [0, 0],
+              [end.x, end.y],
+            ],
+            ...{ strokeColor: "#868e96", strokeStyle: "dashed" },
+            ...{ strokeWidth: 1, roughness: 0 },
+          },
+        ] as unknown as Input),
+      );
+    }
+    return [
+      { ...frame, groupIds },
+      ...card.texts.map((text) => ({
+        ...text,
+        groupIds,
+        x: x + CARD_PADDING,
+        y: y + (text === card.code ? card.codeTop : CARD_PADDING),
+        // Tells describeCanvas to keep the line breaks.
+        ...(text === card.code ? { customData: { code: true } } : {}),
+      })),
+    ];
+  });
+  // The links go behind everything, so they never cross out a shape.
+  return { links, drawn };
+}
 
 /**
  * Turns an AI diagram into Excalidraw elements placed at `pos`.
@@ -23,22 +121,27 @@ export async function toElements(
   pos: { x: number; y: number },
 ) {
   // Excalidraw touches `window` on import, so load it lazily.
+  const excalidraw = await import("@excalidraw/excalidraw");
   const { convertToExcalidrawElements, exportToCanvas, FONT_FAMILY } =
-    await import("@excalidraw/excalidraw");
+    excalidraw;
+  const snippets = cleanSnippets(result.snippets);
 
   // Text is measured in the browser, so its font has to be there first. With no
   // whiteboard open nothing has loaded it yet, and labels would come out too
   // narrow and be cut off. Exporting is the public way to get it loaded.
   const text = [...result.elements, ...(result.connections ?? [])]
     .map((e) => ("text" in e ? e.text : "label" in e ? e.label : "") ?? "")
+    .concat(snippets.map((s) => `${s.title} · ${s.language}`))
     .join(" ");
+  const code = snippets.map((s) => s.code).join(" ");
+  const sample = (id: string, text: string, fontFamily: number) => ({
+    ...{ id, type: "text", x: 0, y: 0, width: 1, height: 1 },
+    ...{ text, originalText: text, fontSize: 14, fontFamily },
+  });
   await exportToCanvas({
     elements: [
-      {
-        ...{ id: "font", type: "text", x: 0, y: 0, width: 1, height: 1 },
-        ...{ text, originalText: text, fontSize: 14 },
-        fontFamily: FONT_FAMILY.Excalifont,
-      },
+      sample("font", text, FONT_FAMILY.Excalifont),
+      ...(code ? [sample("code", code, FONT_FAMILY["Comic Shanns"])] : []),
     ] as unknown as Parameters<typeof exportToCanvas>[0]["elements"],
     files: null,
     maxWidthOrHeight: 1,
@@ -151,11 +254,25 @@ export async function toElements(
       };
     });
 
-  type Input = Parameters<typeof convertToExcalidrawElements>[0];
+  let diagram: Elements;
   try {
-    return convertToExcalidrawElements([...nodes, ...arrows] as Input);
+    diagram = convertToExcalidrawElements([...nodes, ...arrows] as Input);
   } catch {
     // a bad arrow shouldn't lose the whole diagram: retry with nodes only
-    return convertToExcalidrawElements(nodes as Input);
+    diagram = convertToExcalidrawElements(nodes as Input);
   }
+  if (snippets.length === 0) return diagram;
+
+  const shapes = new Map(
+    nodes
+      .filter((n) => n.type !== "text")
+      .map((n) => {
+        const id = n.id as string;
+        const raw = rawById.get(id)!;
+        const { w, h, cx, cy } = rect(raw);
+        return [id, { x: cx - w / 2, y: cy - h / 2, width: w, height: h }];
+      }),
+  );
+  const { links, drawn } = toCards(snippets, diagram, shapes, pos, excalidraw);
+  return [...links, ...diagram, ...drawn];
 }

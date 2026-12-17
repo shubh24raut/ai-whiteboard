@@ -11,6 +11,7 @@ A whiteboard with a doc on the other side. Describe an idea, and AI draws the di
 - **AI Helper:** one idea becomes a new board with a diagram and a matching doc.
 - **Whiteboard:** Excalidraw, with AI that adds diagrams to the canvas as normal shapes.
 - **Lists on the whiteboard:** type `- ` for a bullet or `[] ` for a checkbox, press Enter for the next item, and click a box to tick it.
+- **Code beside a diagram:** ask for code with any diagram and it arrives as cards linked to the shapes they belong to. The Code Snippets type draws only the code.
 - **Docs:** headings, checklists, tables and code. AI text streams in as a draft that you keep or discard. Docs download as Markdown.
 - **Sharing:** a view-only public link, or invitations by email to view or edit.
 - **Boards:** rename, archive, restore and delete.

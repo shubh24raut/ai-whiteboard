@@ -10,6 +10,7 @@
 
 import type { LucideIcon } from "lucide-react";
 import {
+  CodeXml,
   Monitor,
   Network,
   Smartphone,
@@ -18,7 +19,7 @@ import {
 } from "lucide-react";
 
 export type AiToolId =
-  "diagram" | "flowchart" | "architecture" | "web" | "mobile";
+  "diagram" | "flowchart" | "architecture" | "web" | "mobile" | "code";
 
 export type AiTool = {
   id: AiToolId;
@@ -33,7 +34,8 @@ export type AiTool = {
 const OUTPUT_CONTRACT = `
 Output format (strict):
 - Return ONLY a JSON object shaped:
-  { "title": string, "elements": [ ... ], "connections": [ ... ] }
+  { "title": string, "elements": [ ... ], "connections": [ ... ],
+    "wantsCode": boolean, "snippets": [ ... ] }
   No markdown, no code fences, no commentary, no trailing commas.
 - Each element: { "id", "type", "x", "y", "width", "height", ...styling }.
   "type" is one of "rectangle", "ellipse", "diamond", "text".
@@ -43,6 +45,16 @@ Output format (strict):
 - Each connection: { "id", "from", "to", "label" }, where "from" and "to" are
   ids of elements you defined. Never reference an id you did not create. Leave
   "connections" empty when the picture has no real edges (e.g. UI mockups).
+- "wantsCode" is true only if the user's own request asks to see code. A subject
+  that is about software, or a doc that mentions code, is not asking for it.
+- "snippets" is for source code only, and empty unless "wantsCode" is true. Each
+  snippet: { "title", "language", "code", "for" }, where "for" is the
+  id of the element it implements. The app places them beside the drawing, so
+  never put code into an element or leave space for it. Write real, working code
+  for the subject at hand: 2-5 snippets for different elements (1 if a single
+  one was asked for), each at most 16 lines of at most 60
+  characters, with normal line breaks and indentation and no code fences. Use
+  the language the subject names, or else the most likely one.
 
 Layout & style:
 - Start near (0,0); keep the whole scene within roughly 2200 x 1400.
@@ -160,6 +172,23 @@ Instructions:
 - Every element: "fillStyle": "solid", "roughness": 0.
 - Add "connections" from a screen's primary button to the next screen's phone-frame id to show the flow.
 - Realistic mobile spacing, >=44px tap targets, nothing overlapping.
+
+${OUTPUT_CONTRACT}`,
+  },
+  {
+    id: "code",
+    name: "Code Snippets",
+    desc: "Show the key code",
+    icon: CodeXml,
+    iconClass: "bg-amber-500/10 text-amber-500",
+    prompt: `You are a senior software engineer who explains a system through its most important code.
+
+Show the user's idea as a few code snippets on an infinite Excalidraw canvas. This request asks for code.
+
+Instructions:
+- Write 2-5 "snippets" in the order someone should read them. Pick the parts that matter most, such as core logic, data model, interface, error handling or a test.
+- Give each snippet a short "title" that says what it does. The snippets must fit together: same names, same language.
+- "elements" holds only the title "text" element. Leave "connections" empty. The element count below does not apply.
 
 ${OUTPUT_CONTRACT}`,
   },

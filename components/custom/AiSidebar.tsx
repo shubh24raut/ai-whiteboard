@@ -261,7 +261,7 @@ export function AiSidebar({
                 className={cn(
                   "relative flex items-center gap-2.5 rounded-xl border bg-card p-2.5 text-left transition-colors hover:border-foreground/20",
                   selected && "border-primary ring-1 ring-primary",
-                  i === AI_TOOLS.length - 1 && "col-span-2",
+                  i === AI_TOOLS.length - 1 && i % 2 === 0 && "col-span-2",
                 )}
               >
                 <span
@@ -295,7 +295,7 @@ export function AiSidebar({
           <div>
             <p className="text-sm font-medium">Describe your idea</p>
             <p className="text-xs text-muted-foreground">
-              AI will generate it directly on your canvas
+              AI draws it on your canvas. Ask for code to get that too
             </p>
           </div>
           <Sparkles className="size-4 text-primary" />

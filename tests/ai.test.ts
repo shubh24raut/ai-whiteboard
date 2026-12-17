@@ -230,3 +230,23 @@ test("a doc can be based on the board's drawing", async () => {
   const nothing = { projectId, docType: "brief" };
   expect((await call(doc, "POST", nothing)).status).toBe(400);
 });
+
+test("code comes along only when it was asked for", async () => {
+  const reply = (wantsCode: boolean) =>
+    gemini.stream.mockImplementation(async function () {
+      const snippets = [{ title: "Add", language: "python", code: "a + b" }];
+      const diagram = { ...JSON.parse(scene.text), wantsCode, snippets };
+      return (async function* () {
+        yield { text: JSON.stringify(diagram) };
+      })();
+    });
+  const ask = async (toolId?: string) =>
+    (await call(diagram, "POST", { prompt: "x", toolId })).body.diagramResult
+      .snippets;
+
+  reply(true);
+  expect(await ask()).toMatchObject([{ title: "Add", code: "a + b" }]);
+  reply(false);
+  expect(await ask()).toEqual([]);
+  expect(await ask("code")).toHaveLength(1); // picking the tile is asking
+});

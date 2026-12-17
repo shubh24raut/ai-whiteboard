@@ -14,6 +14,8 @@ type Shape = {
   startBinding?: { elementId: string } | null;
   endBinding?: { elementId: string } | null;
   isDeleted?: boolean;
+  /** Set on the code cards from lib/diagram.ts. */
+  customData?: { code?: boolean } | null;
 };
 
 const MAX_LENGTH = 12_000;
@@ -29,12 +31,17 @@ export function describeCanvas(elements: unknown[]): string | null {
 
   // Text inside a shape or on an arrow is its own element pointing at it.
   const labels = new Map<string, string>();
+  const code: string[] = [];
   for (const e of shapes) {
     if (e.type !== "text") continue;
+    if (e.customData?.code) {
+      code.push(e.originalText ?? e.text ?? "");
+      continue;
+    }
     const text = listToLine(e.originalText ?? e.text ?? "");
     if (text) labels.set(e.containerId ?? e.id, text);
   }
-  if (labels.size === 0) return null;
+  if (labels.size === 0 && code.length === 0) return null;
 
   const isLine = (e: Shape) => e.type === "arrow" || e.type === "line";
   const nodes = shapes
@@ -79,6 +86,7 @@ export function describeCanvas(elements: unknown[]): string | null {
   const text = [
     items.length && `Labels, top to bottom:\n${items.join("\n")}`,
     links.length && `Connections:\n${links.join("\n")}`,
+    code.length && `Code:\n${code.join("\n\n")}`,
   ]
     .filter(Boolean)
     .join("\n\n");
