@@ -19,6 +19,10 @@ type BoardCanvasCtx = {
   status: SaveStatus;
   /** Reason the last save was refused, if the server gave one. */
   message: string | null;
+  /** Loads the open view again, after its stored content was replaced. */
+  reopen: () => void;
+  /** Goes up with every `reopen`. */
+  opening: number;
 };
 
 const Ctx = React.createContext<BoardCanvasCtx | null>(null);
@@ -32,6 +36,7 @@ export function BoardCanvasProvider({
   children: React.ReactNode;
 }) {
   const [saver, attachSaver] = React.useState<AnySaver | null>(null);
+  const [opening, setOpening] = React.useState(0);
 
   const status = React.useSyncExternalStore(
     saver?.subscribe ?? noSubscription,
@@ -44,12 +49,27 @@ export function BoardCanvasProvider({
     await saver?.flush();
   }, [saver]);
 
+  const reopen = React.useCallback(() => setOpening((n) => n + 1), []);
+
   const value = React.useMemo(
-    () => ({ attachSaver, save, canSave: !!saver, status, message }),
-    [save, saver, status, message],
+    () => ({
+      ...{ attachSaver, save, canSave: !!saver, status, message },
+      ...{ reopen, opening },
+    }),
+    [save, saver, status, message, reopen, opening],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+}
+
+/** Holds the whiteboard or the doc. */
+export function BoardContent({ children }: { children: React.ReactNode }) {
+  const { opening } = useBoardCanvas();
+  return (
+    <main key={opening} className="min-h-0 flex-1">
+      {children}
+    </main>
+  );
 }
 
 export function useBoardCanvas() {

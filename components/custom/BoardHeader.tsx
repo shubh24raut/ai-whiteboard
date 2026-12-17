@@ -8,6 +8,7 @@ import { useTheme } from "next-themes";
 import {
   Check,
   ChevronLeft,
+  History,
   Loader2,
   Moon,
   Save,
@@ -19,6 +20,7 @@ import {
 import { cn } from "@/lib/utils";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
+import { CheckpointPanel } from "@/components/custom/CheckpointPanel";
 import { ShareDialog } from "@/components/custom/ShareDialog";
 import { ThemeToggle } from "@/components/custom/ThemeToggle";
 import { ViewSwitch } from "@/components/custom/ViewSwitch";
@@ -46,6 +48,7 @@ export function BoardHeader({
   canShare: boolean;
 }) {
   const [shareOpen, setShareOpen] = React.useState(false);
+  const [checkpointsOpen, setCheckpointsOpen] = React.useState(false);
   const { save, canSave, status, message } = useBoardCanvas();
   const { resolvedTheme, setTheme } = useTheme();
   const isMobile = useIsMobile();
@@ -144,6 +147,22 @@ export function BoardHeader({
                   className={cn("size-5", saving && "animate-spin")}
                 />
               </Button>
+              {/* on phones Checkpoints is in the profile menu */}
+              <Button
+                variant="ghost"
+                size="icon"
+                className="max-md:hidden"
+                aria-label="Checkpoints"
+                title="Checkpoints"
+                onClick={() => setCheckpointsOpen(true)}
+              >
+                <History className="size-4" />
+              </Button>
+              <CheckpointPanel
+                projectId={board.projectId}
+                open={checkpointsOpen}
+                onOpenChange={setCheckpointsOpen}
+              />
             </>
           )}
           {/* on phones Share is in the board's menu on the dashboard */}
@@ -175,6 +194,13 @@ export function BoardHeader({
           <UserButton>
             {isMobile && (
               <UserButton.MenuItems>
+                {!viewOnly && (
+                  <UserButton.Action
+                    label="Checkpoints"
+                    labelIcon={<History className="size-4" />}
+                    onClick={() => setCheckpointsOpen(true)}
+                  />
+                )}
                 <UserButton.Action
                   label={isDark ? "Light theme" : "Dark theme"}
                   labelIcon={

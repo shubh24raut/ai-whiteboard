@@ -10,9 +10,11 @@ A whiteboard with a doc on the other side. Describe an idea, and AI draws the di
 
 - **AI Helper:** one idea becomes a new board with a diagram and a matching doc.
 - **Whiteboard:** Excalidraw, with AI that adds diagrams to the canvas as normal shapes.
+- **Lists on the whiteboard:** type `- ` for a bullet or `[] ` for a checkbox, press Enter for the next item, and click a box to tick it.
 - **Docs:** headings, checklists, tables and code. AI text streams in as a draft that you keep or discard. Docs download as Markdown.
 - **Sharing:** a view-only public link, or invitations by email to view or edit.
 - **Boards:** rename, archive, restore and delete.
+- **Checkpoints:** save a version of a board, preview it, and restore the drawing, the doc or both. One is also kept each day a board changes, and one before every restore.
 - **Account:** deleting it removes every board, doc, invitation and AI request.
 
 Two people can edit the same board, but not live: there are no shared cursors. If both change the same thing, the second person chooses which copy to keep.
@@ -39,11 +41,14 @@ flowchart LR
 | `lib/getBoardAccess.ts`                     | The only place that decides who can open or edit a board.    |
 | `lib/autoSaver.ts`, `lib/versionedSaver.ts` | Autosave, retries and conflicts, for both editors.           |
 | `lib/aiLimit.ts`                            | AI limits per person and for the whole app.                  |
+| `lib/checkpoints.ts`                        | Saving, restoring and limiting checkpoints.                  |
 | `db/schema.ts`, `drizzle/`                  | Tables and migrations.                                       |
 
 ## Decisions worth explaining
 
 **Saving never overwrites someone else's work.** Every save names the version it started from, and the database only accepts it if that is still the newest. Otherwise the person chooses a copy. A lost reply isn't mistaken for a conflict, because each save also carries the id of the editing session.
+
+**Restoring can't lose work.** One SQL statement keeps a copy of the current board and brings the old one back, so it happens completely or not at all. It also raises the version, so a tab still showing the old content can't save over it. The daily checkpoint is part of the save's own statement: it sees the content from before the save and adds no extra trip to the database.
 
 **AI limits hold under parallel requests.** Checking and counting happen in one SQL statement. Reading the count first and adding to it afterwards would let requests sent together all pass. A request that fails before producing anything is given back.
 

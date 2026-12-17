@@ -1,6 +1,9 @@
 import { notFound } from "next/navigation";
 
-import { BoardCanvasProvider } from "@/components/custom/BoardCanvasProvider";
+import {
+  BoardCanvasProvider,
+  BoardContent,
+} from "@/components/custom/BoardCanvasProvider";
 import { BoardHeader } from "@/components/custom/BoardHeader";
 import { getBoardAccess } from "@/lib/getBoardAccess";
 
@@ -27,7 +30,7 @@ export default async function BoardLayout({
             canEdit ? null : board.archivedAt ? "Archived" : "View only"
           }
         />
-        <main className="min-h-0 flex-1">{children}</main>
+        <BoardContent>{children}</BoardContent>
       </div>
     </BoardCanvasProvider>
   );
